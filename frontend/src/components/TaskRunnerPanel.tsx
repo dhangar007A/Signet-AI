@@ -1,7 +1,7 @@
-import { Avatar } from "./AgentTable";
+import NetworkMap from "./NetworkMap";
 import { Log } from "./AuditLogViewer";
-import { Entry } from "../api";
-import { BookOpen, Layers, Clock3, CheckCircle2, Pause } from "lucide-react";
+import { Entry,Agent } from "../api";
+import { BookOpen, Layers, Clock3, Pause } from "lucide-react";
 
 type Candidate = {
   name: string;
@@ -43,11 +43,13 @@ export function Ranking({ decision }: { decision: Entry }) {
 }
 
 export default function TaskRunnerPanel({
+  agents,
   events,
   running,
   topic,
   pause,
 }: {
+  agents:Agent[];
   events: Entry[];
   running: boolean;
   topic: string;
@@ -64,11 +66,9 @@ export default function TaskRunnerPanel({
               !["Attack lab", "Signature verified", "Control"].includes(e.kind),
           );
   const decisions = trace.filter((e) => e.kind === "Discovery");
-  const done = trace.filter(
-    (e) => e.kind === "Verification" && e.data.passed,
-  ).length;
   const complete = trace.some((e) => e.kind === "Task completed");
-  const active = running && trace.findLast((e) => e.kind === "Lease granted");
+  const recent = trace.findLast(e=>["Lease granted","Artifact","Failover","Task stopped"].includes(e.kind))
+  const active = running && recent?.kind==="Lease granted" ? recent : undefined;
   const ended = trace.findLast((e) => e.kind === "Task stopped");
   return (
     <section className="runner">
@@ -92,19 +92,7 @@ export default function TaskRunnerPanel({
                 : "Ready"}
         </span>
       </header>
-      <div className="diagram">
-        {["Extract facts", "Build quiz", "Verify answers"].map((label, i) => {
-          const name = decisions[i]?.data.chosen;
-          return (
-            <div key={i} className={running && done === i ? "working" : ""}>
-              <Avatar index={name === "ReviewDeckAgent" ? 4 : i} />
-              <b>{name || ["Researcher", "Quiz builder", "Verifier"][i]}</b>
-              <p>{label}</p>
-              {done > i && <CheckCircle2 className="check" size={17} />}
-            </div>
-          );
-        })}
-      </div>
+      <NetworkMap agents={agents} trace={trace} active={active?.data.lease.grantee_id}/>
       <footer>
         <span>
           <Layers />

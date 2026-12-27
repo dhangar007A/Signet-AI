@@ -8,6 +8,7 @@ import {
 import { Log, Details } from "./AuditLogViewer";
 import { Ranking } from "./TaskRunnerPanel";
 import { Entry } from "../api";
+import {Ring} from "./NetworkMap"
 const attacks = [
   ["impersonation", "Impersonation", "Forged signatures & replay"],
   ["fake_reviews", "Fake reviews", "Sybil ring & self-dealing"],
@@ -59,6 +60,7 @@ export default function AttackLabPanel({
             <span className="pill quarantined">{report.after.status}</span>
           </h3>
           <p>{report.attempt}</p>
+          {report.name==="fake_reviews"&&<Ring events={report.trace}/>}
           <p>
             {report.response} {report.proof}
           </p>

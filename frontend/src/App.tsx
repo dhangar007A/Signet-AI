@@ -156,6 +156,7 @@ function App() {
           <div className={!tab ? "panels" : ""}>
             {!tab && (
               <TaskRunnerPanel
+                agents={state.agents}
                 events={state.events}
                 running={state.running}
                 topic={brief?.topic || "Distributed systems"}
