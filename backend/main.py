@@ -18,6 +18,7 @@ from backend.core.audit import log, events, verify_chain
 from backend.core.proof import inspect_proof
 from backend.attacks.scenarios import run, SCENARIOS, EXTRAS, LabOptions
 from backend.attacks.correctness import challenge, Challenge
+from backend.core.training import train
 
 
 def create_app(path=DATABASE, delay=2):
@@ -152,6 +153,13 @@ def create_app(path=DATABASE, delay=2):
         s = app.state.store
         with s.lock:
             return inspect_proof(document, s.named("Orchestrator"))
+
+    @app.post("/api/training/{stage}")
+    def training(stage: Literal["trial","promote","quarantine","rehabilitate"]):
+        result=train(stage)
+        with app.state.store.transaction():
+            log(app.state.store,"Training simulation",stage=stage,steps=result["steps"],integrity=result["integrity"])
+        return result
 
     @app.post("/api/challenge")
     def correctness(case: Challenge):

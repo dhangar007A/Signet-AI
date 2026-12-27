@@ -9,6 +9,7 @@ import {
   Presentation,
 } from "lucide-react";
 import AgentTable from "./components/AgentTable";
+import Training from "./components/Training"
 import TaskRunnerPanel from "./components/TaskRunnerPanel";
 import AuditLogViewer from "./components/AuditLogViewer";
 import AttackLabPanel from "./components/AttackLabPanel";
@@ -189,6 +190,7 @@ function App() {
             events={state.events}
           />
         )}
+        {tab===1&&<Training/>}
         {tab === 3 && <AuditLogViewer events={state.events} />}
         <div hidden={tab !== 4}>
           <JudgeMode state={state} busy={locked} lock={working} brief={brief} />

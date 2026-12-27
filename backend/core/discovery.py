@@ -1,7 +1,6 @@
 from .registry import card
-from .trust import records
+from .trust import records, trust_floor
 from .audit import log
-from backend.config import MIN_TRUST
 
 SYNONYMS = {
     "source_extraction": {"research", "fact_extraction"},
@@ -11,12 +10,14 @@ SYNONYMS = {
 
 
 def discover(
-    s, skill, scope, excluded=(), min_trust_threshold=MIN_TRUST, *, solicit=None
+    s, skill, scope, excluded=(), min_trust_threshold=None, *, solicit=None
 ):
     trace = []
     with s.lock:
         history = [(r.worker, r.verified) for r, w in records(s) if w]
         candidates = [(row, card(s, row["id"])) for row in s.rows()]
+    if min_trust_threshold is None:
+        min_trust_threshold=trust_floor(sum(profile.is_seed_anchor for _,profile in candidates))
     for row, a in candidates:
         tags = {c.tag for c in a.capabilities}
         match = 1 if skill in tags else 0.8 if tags & SYNONYMS.get(skill, set()) else 0
@@ -59,6 +60,7 @@ def discover(
     log(
         s,
         "Discovery",
+        floor=min_trust_threshold,
         skill=skill,
         scope=scope,
         chosen=winner and winner["name"],

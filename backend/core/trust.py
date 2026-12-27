@@ -123,9 +123,15 @@ def eigen(ids, anchors, edges, *, explain=None):
     raise RuntimeError("EigenTrust failed to converge")
 
 
+def trust_floor(anchor_count):
+    # Only operator-approved anchors count. Creating untrusted accounts cannot lower the floor.
+    return min(MIN_TRUST, 0.75 / max(1,anchor_count))
+
+
 def recalc(s):
     profiles = {row["id"]: card(s, row["id"]) for row in s.rows()}
     anchors = {i for i, a in profiles.items() if a.is_seed_anchor}
+    floor = trust_floor(len(anchors))
     edges = Counter()
     for r, w in records(s):
         edges[r.requester, r.worker] += w * (1 if r.verified else -3)
@@ -146,14 +152,16 @@ def recalc(s):
         )
         s.sql("UPDATE agents SET score=? WHERE id=?", (v, i))
         s.sql("INSERT INTO history(agent,score) VALUES(?,?)", (i, v))
-        if (v < MIN_TRUST or row["strikes"] >= 2) and profiles[i].status in (
+        trial_only = profiles[i].allowed_permissions == ["practice:quiz"]
+        if ((v < floor and not trial_only) or row["strikes"] >= 2) and profiles[i].status in (
             "active",
             "paused",
         ):
-            control(s, i, "quarantine", "low trust" if v < MIN_TRUST else "two strikes")
+            control(s, i, "quarantine", "low trust" if v < floor else "two strikes")
     log(
         s,
         "Trust recalculated",
+        floor=floor,
         changes=changes,
         calculation=calculation,
         edges=[
