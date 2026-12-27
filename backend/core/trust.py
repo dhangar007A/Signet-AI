@@ -12,6 +12,8 @@ def body(receipt):
 
 
 def settle(s, task, step, requester, worker, artifact, passed):
+    if any(card(s, i).status != "active" for i in (requester, worker)):
+        raise ValueError("INACTIVE_OR_MISMATCH")
     receipt = Receipt(
         task_receipt_id=uuid4().hex,
         task_id=task,

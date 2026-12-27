@@ -35,9 +35,11 @@ def prompt(f, bloom):
 
 
 class QuizBuilderAgent:
-    @staticmethod
-    def run(packet):
-        facts = order(packet["facts"])
+    select = staticmethod(order)
+
+    @classmethod
+    def run(cls, packet):
+        facts = cls.select(packet["facts"])
         questions = []
         for i, f in enumerate(facts[:5]):
             bloom = "Remember" if i % 2 == 0 else "Understand"
@@ -59,3 +61,9 @@ class QuizBuilderAgent:
                 )
             )
         return dict(questions=questions, checksum=digest(packet))
+
+
+class ReviewDeckAgent(QuizBuilderAgent):
+    @staticmethod
+    def select(facts):
+        return list(reversed(facts))

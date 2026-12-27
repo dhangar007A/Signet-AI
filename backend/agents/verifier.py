@@ -44,4 +44,5 @@ class AuditVerifierAgent:
                     != f"According to [{q.source_quote_id}], {f['concept']} is defined as {f['definition']}."
                 ):
                     errors.append("INCONSISTENT_FACT")
-        return dict(passed=not errors, errors=sorted(set(errors)))
+        return dict(passed=not errors, errors=sorted(set(errors)),
+                    packet_hash=digest(packet), quiz_hash=digest(artifact))

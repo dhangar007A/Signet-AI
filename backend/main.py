@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import json
 from threading import Lock
 from typing import Literal
 from fastapi import FastAPI, HTTPException, Request
@@ -12,6 +13,7 @@ from backend.agents.scout import DEFAULT
 from backend.core.orchestrator import seed, pipeline
 from backend.core.registry import card, control
 from backend.core.audit import log, events, verify_chain
+from backend.core.proof import inspect_proof
 from backend.attacks.scenarios import run, SCENARIOS
 
 
@@ -25,7 +27,7 @@ def create_app(path=DATABASE, delay=2):
         yield
         app.state.store.db.close()
 
-    app = FastAPI(title="AgentMesh", lifespan=lifespan)
+    app = FastAPI(title="Signet AI · AgentMesh", lifespan=lifespan)
     origins = [
         f"http://{host}:{port}"
         for host in ["localhost", "127.0.0.1"]
@@ -99,6 +101,19 @@ def create_app(path=DATABASE, delay=2):
             raise HTTPException(409, str(exc))
         finally:
             busy.release()
+
+    @app.get("/api/tasks/latest")
+    def latest():
+        s = app.state.store
+        with s.lock:
+            row = s.sql("SELECT document FROM proofs ORDER BY rowid DESC LIMIT 1").fetchone()
+            return json.loads(row[0]) if row else None
+
+    @app.post("/api/proofs/verify")
+    def verify_proof(document: dict):
+        s = app.state.store
+        with s.lock:
+            return inspect_proof(document, s.named("Orchestrator"))
 
     @app.post("/api/attacks/{name}")
     def attack(name: str):

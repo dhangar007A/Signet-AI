@@ -18,10 +18,13 @@ class Store:
         CREATE TABLE IF NOT EXISTS nonces(agent TEXT, nonce TEXT, ts INTEGER, PRIMARY KEY(agent,nonce));
         CREATE TABLE IF NOT EXISTS leases(id TEXT PRIMARY KEY, worker TEXT, grantor TEXT, token TEXT, revoked INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, body TEXT, envelope TEXT, weight INTEGER);
+        CREATE UNIQUE INDEX IF NOT EXISTS one_settlement_per_attempt
+          ON receipts(json_extract(body,'$.task_id'),json_extract(body,'$.subtask_id'),json_extract(body,'$.worker'));
         CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, body TEXT);
         CREATE TRIGGER IF NOT EXISTS immutable_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'append only'); END;
         CREATE TRIGGER IF NOT EXISTS immutable_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'append only'); END;
         CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, agent TEXT, score REAL);
+        CREATE TABLE IF NOT EXISTS proofs(task TEXT PRIMARY KEY, document TEXT NOT NULL);
         """)
 
     @contextmanager

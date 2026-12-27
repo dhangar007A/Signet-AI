@@ -1,5 +1,5 @@
 from backend.db import Store
-from backend.agents.bad_agents import ShadowSpoofer
+from backend.agents.bad_agents import ShadowSpoofer, LazySaboteur
 from backend.core.registry import enroll, actor, card, control
 from backend.core.orchestrator import seed, pipeline, skill, STEPS
 from backend.core.trust import review, settle, recalc
@@ -91,20 +91,20 @@ def fake_reviews(s):
 
 def bad_work(s):
     lazy = enroll(s, "LazySaboteur", "rogue", [skill(STEPS[1])], [STEPS[1][2]])
-    for i, name in enumerate(["Orchestrator", "Orchestrator", "AuditVerifierAgent"]):
+    for i, name in enumerate(["Orchestrator", "Orchestrator", "ReviewDeckAgent", "ReviewDeckAgent"]):
         settle(s, f"history-{i}", "fixture", s.named(name), lazy, {"previous": i}, True)
     settle(
         s,
         "history-scout",
         "fixture",
-        s.named("AuditVerifierAgent"),
+        s.named("ReviewDeckAgent"),
         s.named("ScoutAgent"),
         {"previous": "source"},
         True,
     )
     recalc(s)
     before = snapshot(s, lazy)
-    result = pipeline(s)
+    result = pipeline(s, builders={lazy: LazySaboteur})
     trace = events(s)
     errors = [
         e["data"]["errors"]
@@ -114,15 +114,15 @@ def bad_work(s):
     choices = [e["data"]["chosen"] for e in trace if e["kind"] == "Discovery"]
     if not errors or choices[1:3] != ["LazySaboteur", "QuizBuilderAgent"]:
         raise RuntimeError("Failover not exercised")
+    failure = next(e["id"] for e in trace if e["kind"] == "Verification" and not e["data"]["passed"])
     return dict(
         attempt="Claim completion with a malformed quiz and a fabricated citation.",
         response="Rejected the quiz. Two prior requester wins minus three fell to zero. Rediscovery selected QuizBuilderAgent.",
-        slash=[
+        slash=next(
             e["data"]["changes"]["LazySaboteur"]
             for e in trace
-            if e["kind"] == "Trust recalculated"
-            and "LazySaboteur" in e["data"]["changes"]
-        ][2],
+            if e["id"] > failure and e["kind"] == "Trust recalculated"
+        ),
         codes=errors[0],
         choices=choices,
         before=before,

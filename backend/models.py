@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -68,7 +68,8 @@ class AuditEvent(Record):
 
 class Brief(Record):
     topic: str = Field(min_length=1, max_length=100)
-    passages: dict[str, str] = Field(min_length=5, max_length=30)
+    passages: dict[Annotated[str, Field(min_length=1, max_length=64)],
+                   Annotated[str, Field(min_length=3, max_length=1000)]] = Field(min_length=5, max_length=30)
 
 
 class Facts(Record):
@@ -98,3 +99,5 @@ class Bundle(Record):
 class Verdict(Record):
     passed: bool
     errors: list[str]
+    packet_hash: str
+    quiz_hash: str
