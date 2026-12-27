@@ -1,0 +1,125 @@
+from contextlib import asynccontextmanager
+from threading import Lock
+from typing import Literal
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from backend.config import ROOT, DATABASE
+from backend.db import Store
+from backend.models import Brief
+from backend.agents.scout import DEFAULT
+from backend.core.orchestrator import seed, pipeline
+from backend.core.registry import card, control
+from backend.core.audit import log, events, verify_chain
+from backend.attacks.scenarios import run, SCENARIOS
+
+
+def create_app(path=DATABASE, delay=2):
+    busy = Lock()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        app.state.store = Store(path)
+        seed(app.state.store)
+        yield
+        app.state.store.db.close()
+
+    app = FastAPI(title="AgentMesh", lifespan=lifespan)
+    origins = [
+        f"http://{host}:{port}"
+        for host in ["localhost", "127.0.0.1"]
+        for port in [5173, 8000]
+    ]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
+    app.add_middleware(
+        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+    )
+
+    @app.middleware("http")
+    async def local(request: Request, call_next):
+        from fastapi.responses import JSONResponse
+
+        if (
+            request.method == "POST"
+            and request.headers.get("origin")
+            and request.headers["origin"] not in origins
+        ):
+            return JSONResponse({"detail": "Local dashboard only"}, 403)
+        return await call_next(request)
+
+    @app.get("/api/state")
+    def state(after: int = 0):
+        s = app.state.store
+        with s.lock:
+            agents = []
+            for r in s.rows():
+                history = [
+                    v[0]
+                    for v in s.sql(
+                        "SELECT score FROM history WHERE agent=? ORDER BY id DESC LIMIT 20",
+                        (r["id"],),
+                    )
+                ]
+                agents.append(
+                    dict(
+                        **card(s, r["id"]).model_dump(),
+                        trust=r["score"],
+                        strikes=r["strikes"],
+                        history=history[::-1],
+                    )
+                )
+            return dict(agents=agents, events=events(s, after), running=busy.locked())
+
+    @app.post("/api/agents/{agent}/{action}")
+    def change(agent: str, action: Literal["pause", "resume", "kill", "release"]):
+        s = app.state.store
+        try:
+            with s.transaction():
+                return control(s, agent, action)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+
+    @app.post("/api/tasks")
+    def task(brief: Brief | None = None):
+        s = app.state.store
+        if not busy.acquire(False):
+            raise HTTPException(409, "Task already running")
+        try:
+            return pipeline(s, brief or DEFAULT, delay)
+        except ValueError as exc:
+            with s.transaction():
+                s.sql("UPDATE leases SET revoked=1 WHERE revoked=0")
+                log(s, "Task stopped", reason=str(exc))
+            raise HTTPException(409, str(exc))
+        finally:
+            busy.release()
+
+    @app.post("/api/attacks/{name}")
+    def attack(name: str):
+        if name not in SCENARIOS:
+            raise HTTPException(404, "Unknown scenario")
+        report = run(name)
+        s = app.state.store
+        with s.transaction():
+            log(s, "Attack lab", **report)
+        return report
+
+    @app.get("/api/audit/verify")
+    def verify():
+        s = app.state.store
+        with s.lock:
+            return verify_chain(s)
+
+    dist = ROOT / "frontend" / "dist"
+    if dist.is_dir():
+        app.mount("/", StaticFiles(directory=dist, html=True))
+    return app
+
+
+app = create_app()

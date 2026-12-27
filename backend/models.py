@@ -1,0 +1,100 @@
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Record(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Skill(Record):
+    tag: str
+    input_schema: dict
+    output_schema: dict
+
+
+class AgentCard(Record):
+    schema_version: Literal["1.0"] = "1.0"
+    agent_id: str
+    name: str
+    owner_id: str
+    description: str
+    capabilities: list[Skill]
+    allowed_permissions: list[str]
+    public_key_b64: str
+    status: Literal["active", "paused", "quarantined", "revoked"] = "active"
+    is_seed_anchor: bool = False
+    signature: str = ""
+
+
+class SignedEnvelope(Record):
+    payload: dict
+    agent_id: str
+    timestamp: int
+    nonce: str = Field(min_length=16)
+    signature: str = ""
+
+
+class Lease(Record):
+    lease_id: str
+    task_id: str
+    subtask_id: str
+    grantor_id: str
+    grantee_id: str
+    allowed_scope: list[str]
+    expires_at: int
+    revoked: bool = False
+    signature: str = ""
+
+
+class Receipt(Record):
+    task_receipt_id: str
+    task_id: str
+    subtask_id: str
+    requester: str
+    worker: str
+    artifact_hash: str
+    verified: bool
+    requester_signature: str = ""
+    worker_signature: str = ""
+
+
+class AuditEvent(Record):
+    timestamp: int
+    kind: str
+    data: dict
+    prev_hash: str
+    event_hash: str
+
+
+class Brief(Record):
+    topic: str = Field(min_length=1, max_length=100)
+    passages: dict[str, str] = Field(min_length=5, max_length=30)
+
+
+class Facts(Record):
+    topic: str
+    facts: list[dict[str, str]]
+
+
+class Question(Record):
+    prompt: str
+    options: list[str] = Field(min_length=4, max_length=4)
+    answer: int = Field(ge=0, le=3)
+    explanation: str = Field(min_length=25)
+    bloom: Literal["Remember", "Understand"]
+    source_quote_id: str
+
+
+class Quiz(Record):
+    questions: list[Question] = Field(min_length=5, max_length=5)
+    checksum: str
+
+
+class Bundle(Record):
+    packet: Facts
+    quiz: Quiz
+
+
+class Verdict(Record):
+    passed: bool
+    errors: list[str]
