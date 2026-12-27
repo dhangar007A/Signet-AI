@@ -13,6 +13,7 @@ import Benchmarks from "./components/Benchmarks"
 import Training from "./components/Training"
 import TaskRunnerPanel from "./components/TaskRunnerPanel";
 import AuditLogViewer from "./components/AuditLogViewer";
+import Replay from "./components/Replay"
 import AttackLabPanel from "./components/AttackLabPanel";
 import { api, State, Brief, Packet } from "./api";
 import PacketViewer from "./components/PacketViewer";
@@ -193,7 +194,7 @@ function App() {
         )}
         {tab===1&&<Training/>}
         {tab===2&&<Benchmarks busy={locked} lock={working}/>}
-        {tab === 3 && <AuditLogViewer events={state.events} />}
+        {tab === 3 && <><Replay events={state.events}/><AuditLogViewer events={state.events} /></>}
         <div hidden={tab !== 4}>
           <JudgeMode state={state} busy={locked} lock={working} brief={brief} />
         </div>

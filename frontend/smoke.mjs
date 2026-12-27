@@ -41,11 +41,21 @@ try {
   await click("Fake reviews", "MISSING_VALID_RECEIPT");
   await click("Bad work", "FABRICATED_CITATION");
   await click("Attack lab", "Simulation settings");
+  await click("Check submission","Signature valid")
+  if(!document.body.textContent.includes("Content incorrect"))throw Error("Missed signed wrong answer")
   await click("Scope escalation", "LEASE_DENIED");
   await click("Agents", "Registered agents");
+  await click("Approve retraining","Supervised return")
   await click("ScoutAgent", "Trust history");
   await click("Close", "Agent registry");
   await click("Audit trail", "Verify chain");
+  await click("First lease","1 active leases")
+  await click("Last event","0 active leases")
+  const source=document.querySelector(".replay select")
+  source.value=[...source.options].find(o=>o.text.includes('bad_work')).value
+  source.dispatchEvent(new window.Event("change",{bubbles:true}))
+  await click("Jump to failover","Failover")
+  if(!document.querySelector(".replay .metrics").textContent.includes("quarantined"))throw Error("Missing historical quarantine")
   await click("Verify chain", '"valid": true');
   await click("Judge Mode", "Live walkthrough");
   document.querySelector(".judge input").click();

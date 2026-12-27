@@ -34,3 +34,8 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #65
 .benchRow span i{background:#d24861}
 .benchRow span+span i{background:#008971}
 @media(max-width:720px){.benchRow{grid-template-columns:125px 1fr}}
+.replay input{width:100%;margin:19px 0 9px;accent-color:#5249d9}
+.replay select{max-width:100%;font-size:14px;padding:8px;border:1px solid #d8dee8;border-radius:8px;background:white}
+.replay header,.toolSection header{flex-wrap:wrap;gap:8px}
+.replay .metrics>div{overflow-wrap:anywhere}
+.replay .metrics b{display:block;margin:5px 0;font:600 18px monospace}

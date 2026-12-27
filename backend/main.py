@@ -171,7 +171,7 @@ def create_app(path=DATABASE, delay=2):
     def training(stage: Literal["trial","promote","quarantine","rehabilitate"]):
         result=train(stage)
         with app.state.store.transaction():
-            log(app.state.store,"Training simulation",stage=stage,steps=result["steps"],integrity=result["integrity"])
+            log(app.state.store,"Training simulation",stage=stage,**result)
         return result
 
     @app.post("/api/challenge")
