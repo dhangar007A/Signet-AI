@@ -65,7 +65,7 @@ function App() {
       clearTimeout(timer);
     };
   }, []);
-  async function run(path: string) {
+  async function run(path: string,options?:unknown) {
     const job = !path.startsWith("agents/");
     if (job) working(true);
     error("");
@@ -73,7 +73,7 @@ function App() {
       const response = await api<Packet>(
         path,
         true,
-        path === "tasks" ? brief : undefined,
+        path === "tasks" ? brief : options,
       );
       if (path === "tasks") quiz(response);
       if (path.startsWith("attacks")) show(response);
@@ -163,13 +163,13 @@ function App() {
                 pause={(id) => run("agents/" + id + "/pause")}
               />
             )}
-            <AttackLabPanel run={run} busy={locked} report={report} />
+            <AttackLabPanel run={run} busy={locked} report={report} expanded={tab===2} />
           </div>
         )}
         {!tab && result && !state.running && (
           <PacketViewer key={result.task_id} packet={result} />
         )}
-        {tab < 2 && <AgentTable agents={state.agents} change={run} />}
+        {tab < 2 && <AgentTable agents={state.agents} change={run} events={state.events}/>}
         {tab === 3 && <AuditLogViewer events={state.events} />}
       </main>
     </>

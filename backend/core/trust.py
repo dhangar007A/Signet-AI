@@ -86,7 +86,7 @@ def records(s):
         yield Receipt.model_validate_json(row[0]), row[1]
 
 
-def eigen(ids, anchors, edges):
+def eigen(ids, anchors, edges, *, explain=None):
     p = {i: int(i in anchors) / len(anchors) for i in ids}
     C = {}
     for i in ids:
@@ -94,9 +94,19 @@ def eigen(ids, anchors, edges):
         total = sum(row.values())
         C[i] = {j: v / total for j, v in row.items()} if total else p
     t = p
-    for _ in range(200):
+    for iteration in range(1,201):
         nxt = {j: 0.8 * sum(C[i][j] * t[i] for i in ids) + 0.2 * p[j] for j in ids}
-        if sum(abs(nxt[i] - t[i]) for i in ids) < 1e-6:
+        residual = sum(abs(nxt[i] - t[i]) for i in ids)
+        if residual < 1e-6:
+            if explain is not None:
+                explain.update(iterations=iteration, residual=residual, restart=0.2)
+                explain["agents"] = {
+                    j:dict(seed=0.2*p[j], incoming=[
+                        dict(source=i, local=max(0,edges.get((i,j),0)),
+                             weight=C[i][j], mass=t[i], contribution=0.8*C[i][j]*t[i])
+                        for i in ids if C[i][j]*t[i]>0
+                    ]) for j in ids
+                }
             return nxt
         t = nxt
     raise RuntimeError("EigenTrust failed to converge")
@@ -108,7 +118,8 @@ def recalc(s):
     edges = Counter()
     for r, w in records(s):
         edges[r.requester, r.worker] += w * (1 if r.verified else -3)
-    scores = eigen(profiles, anchors, edges)
+    calculation = {}
+    scores = eigen(profiles, anchors, edges, explain=calculation)
     unreachable = [
         profiles[i].name
         for i, v in scores.items()
@@ -129,5 +140,7 @@ def recalc(s):
             "paused",
         ):
             control(s, i, "quarantine", "low trust" if v < MIN_TRUST else "two strikes")
-    log(s, "Trust recalculated", changes=changes)
+    log(s, "Trust recalculated", changes=changes, calculation=calculation,
+        edges=[dict(source=profiles[i].name, target=profiles[j].name, net=n, clipped=max(0,n))
+               for (i,j),n in edges.items()])
     return changes

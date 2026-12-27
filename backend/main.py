@@ -16,11 +16,12 @@ from backend.core.orchestrator import seed, pipeline
 from backend.core.registry import card, control
 from backend.core.audit import log, events, verify_chain
 from backend.core.proof import inspect_proof
-from backend.attacks.scenarios import run, SCENARIOS
+from backend.attacks.scenarios import run, SCENARIOS, EXTRAS, LabOptions
 
 
 def create_app(path=DATABASE, delay=2):
     busy = Lock()
+    lab_busy = Lock()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -139,10 +140,15 @@ def create_app(path=DATABASE, delay=2):
             return inspect_proof(document, s.named("Orchestrator"))
 
     @app.post("/api/attacks/{name}")
-    def attack(name: str):
-        if name not in SCENARIOS:
+    def attack(name: str, options: LabOptions | None = None):
+        if name not in SCENARIOS and name not in EXTRAS:
             raise HTTPException(404, "Unknown scenario")
-        report = run(name)
+        if not lab_busy.acquire(False):
+            raise HTTPException(409, "Simulation already running")
+        try:
+            report = run(name, options)
+        finally:
+            lab_busy.release()
         s = app.state.store
         with s.transaction():
             log(s, "Attack lab", **report)

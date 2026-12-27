@@ -10,7 +10,8 @@ import {
   Workflow,
   Layers,
 } from "lucide-react";
-import { Agent } from "../api";
+import { Agent,Entry } from "../api";
+import TrustTimeline from "./TrustTimeline"
 import { Details } from "./AuditLogViewer";
 export const icons = [ScanSearch, ClipboardList, ShieldCheck, Workflow, Layers];
 export function Avatar({ index }: { index: number }) {
@@ -22,10 +23,12 @@ export function Avatar({ index }: { index: number }) {
   );
 }
 export default function AgentTable({
+  events,
   agents,
   change,
 }: {
   agents: Agent[];
+  events:Entry[];
   change: (path: string) => void;
 }) {
   const [selected, set] = useState<Agent>();
@@ -144,14 +147,15 @@ export default function AgentTable({
         </table>
       </div>
       {current && (
-        <dialog open>
+        <dialog open className="agent-dialog">
           <header>
             <h2>{current.name}</h2>
             <button onClick={() => set(undefined)}>Close</button>
           </header>
           <p>{current.description}</p>
           <p>{current.allowed_permissions.join(", ")}</p>
-          <Details value={current} />
+          <TrustTimeline events={events} name={current.name} id={current.agent_id}/>
+          <details><summary>Signed card and history</summary><Details value={current} /></details>
         </dialog>
       )}
     </section>

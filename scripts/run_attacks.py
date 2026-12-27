@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rich.console import Console
 from rich.table import Table
-from backend.attacks.scenarios import SCENARIOS, run
+from backend.attacks.scenarios import SCENARIOS, EXTRAS, LabOptions, run
 from backend.core.orchestrator import seed, pipeline
 from backend.core.audit import events, verify_chain
 from backend.db import Store
@@ -14,7 +14,8 @@ from backend.db import Store
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--attack", choices=[*SCENARIOS, "all"])
+    parser.add_argument("--attack", choices=[*SCENARIOS, *EXTRAS, "all"])
+    parser.add_argument("--options", type=LabOptions.model_validate_json, default=LabOptions())
     parser.add_argument(
         "--demo", action="store_true", help="Run teamwork and all three attacks"
     )
@@ -52,16 +53,18 @@ def main():
                 )
             console.print("Audit", result["audit"], verify_chain(s))
         s.db.close()
-    for name in SCENARIOS:
-        if args.demo or args.attack in ("all", name):
-            r = out[name] = run(name)
+    for name in SCENARIOS | EXTRAS:
+        if args.attack == name or (name in SCENARIOS and (args.demo or args.attack=="all")):
+            r = out[name] = run(name, args.options)
             if args.json:
                 continue
             table = Table("Identity", "Trust", "Status", title=name)
-            for stage in ("before", "after"):
+            for stage in (("before", "after") if "before" in r else ()):
                 a = r[stage]
                 table.add_row(a["name"] + " " + stage, f'{a["trust"]:.6f}', a["status"])
-            console.print(table)
+            if "before" in r:
+                console.print(table)
+            console.print(r["comparison"],"Elapsed ms",r["elapsed_ms"])
             console.print(r["attempt"], r["codes"], r["response"], r.get("proof", ""))
     if args.json:
         print(json.dumps(out))
