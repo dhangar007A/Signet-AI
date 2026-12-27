@@ -12,6 +12,8 @@
 | Fake reviews | Five missing receipts blocked. Four self-deals had zero weight. The other six edges had no path from a seed. | Shady stayed at zero and was quarantined. |
 | Bad work | Schema, count, checksum and citation checks failed. Two prior requester wins minus three clipped to zero. The backup completed the task. | Lazy started at 0.202020. On rejection it fell from 0.161616 to 0.080808 and was quarantined. |
 
-**Limits.** One process simulates independent signers. A compromised host can access local keys and rewrite history. Production needs separate key custody, authenticated controls, reliable ownership checks and external audit checkpoints. A fixed trust floor fits only a small network. The verifier checks fidelity to supplied text. Free-form grading and remote execution were omitted for reproducibility.
+**Controlled comparison.** On the same reciprocal graph, seeding every account gives ShadyAgent 0.349794. Restricting seeds to approved identities drops it to zero.
+
+**Limits.** Local subprocesses sign bids, outputs and receipts. The registry provisions keys, so a compromised host can impersonate workers. Production needs separate key custody, authenticated controls and external checkpoints. The fixed trust floor fits a small network. Verification checks fidelity to supplied text. Free-form grading and remote execution were omitted for reproducibility.
 
 **AI log.** OpenAI Codex translated the supplied design and competition brief into code, tests and a recorded walkthrough. Its original coordinator recognized a saboteur by name, and the normal demo had no competing builder. The revised runner binds implementations to registered identities, isolates fault injection in the lab and logs both rankings. An earlier fixture obscured the immediate trust drop, so the report now separates initial, rejection and final scores. The compiled UI was tested with jsdom against FastAPI after browser access failed.

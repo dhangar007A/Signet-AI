@@ -1,5 +1,7 @@
 # A 90-second walkthrough
 
+For automatic playback, select **Judge Mode → Start walkthrough**. Finish with **Save report**. Use the manual sequence below to invite live questions or demonstrate interruption.
+
 Start with a decision a teacher can check. “If a quiz arrives with the wrong answer, who produced it, what evidence did they use, and can I prove it changed?”
 
 1. **0–20 s** · Edit brief → Load graph theory → Use this brief → Run 3-agent task. Open **Why these workers?** while it runs. Both builders have permission. The exact skill beats the related skill. Each step gets a separate two-minute lease.

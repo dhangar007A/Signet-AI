@@ -25,3 +25,17 @@
 “Trust is earned. Identity is proven. Every action is accountable.”
 
 Start with a question about the quiz. Show who made it and why they won. Challenge it with a bad submission, let the network recover, then change an answer after delivery. Finish by checking the public evidence without the registry.
+
+## Implementation record
+
+All seven phases are implemented. The release check covered 53 Python tests, a TypeScript production build, a fresh FastAPI instance and the compiled React bundle in jsdom. The automated walkthrough ran with pauses skipped and verified the exported report’s embedded packet. A visual browser review remains outstanding.
+
+| Inspect | Location |
+|---|---|
+| Live graph and trust breakdown | Overview → select a node, then open its card in Agents |
+| Worker identities and job commitments | Why these workers? → signed proposals in Execution trace |
+| Counterfactuals and six exercises | Attack lab → change inputs and run a scenario |
+| Guided presentation | Judge Mode → Start walkthrough → Save report |
+| Reliability and scoring tests | [Runtime](tests/test_runtime.py) and [playground](tests/test_playground.py) |
+
+The score shown with each proposal is smoothed historical reliability. There is no fabricated ETA. The lab reports measured times and uses a passive comparison policy. An interrupted process triggers rediscovery without an invented review. Keys still originate from a trusted local registry, and process separation does not provide a hostile-code sandbox.
