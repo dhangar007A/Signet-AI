@@ -8,7 +8,9 @@ from .audit import log
 
 def card(s, agent):
     profile = AgentCard.model_validate_json(s.get(agent)["card"])
-    if agent != profile.agent_id or agent != did(base64.b64decode(profile.public_key_b64, validate=True)):
+    if agent != profile.agent_id or agent != did(
+        base64.b64decode(profile.public_key_b64, validate=True)
+    ):
         raise ValueError("DID_MISMATCH")
     verify(profile.public_key_b64, unsigned(profile), profile.signature)
     return profile
@@ -97,11 +99,14 @@ def control(s, agent, action, reason="human"):
     profile = card(s, agent)
     if profile.status == "revoked":
         raise ValueError("REVOKED")
-    if action not in {
-        "active": {"pause", "kill", "quarantine"},
-        "paused": {"resume", "kill", "quarantine"},
-        "quarantined": {"release", "kill"},
-    }[profile.status]:
+    if (
+        action
+        not in {
+            "active": {"pause", "kill", "quarantine"},
+            "paused": {"resume", "kill", "quarantine"},
+            "quarantined": {"release", "kill"},
+        }[profile.status]
+    ):
         raise ValueError("INVALID_TRANSITION")
     status = {
         "pause": "paused",

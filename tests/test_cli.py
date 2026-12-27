@@ -8,8 +8,17 @@ def test_offline_round_trip(tmp_path):
     root = Path(__file__).resolve().parents[1]
     path = tmp_path / "signed-quiz.json"
     result = subprocess.run(
-        [sys.executable, "scripts/run_attacks.py", "--demo", "--json", "--export", str(path)],
-        cwd=root, capture_output=True, check=True,
+        [
+            sys.executable,
+            "scripts/run_attacks.py",
+            "--demo",
+            "--json",
+            "--export",
+            str(path),
+        ],
+        cwd=root,
+        capture_output=True,
+        check=True,
     )
     issuer = json.loads(result.stdout)["teamwork"]["coordinator"]
     command = [sys.executable, root / "scripts/verify.py", path, "--issuer", issuer]

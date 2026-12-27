@@ -22,6 +22,7 @@ def delivery(task, step, requester, worker, artifact, passed):
         verified=passed,
     )
 
+
 def settle(s, task, step, requester, worker, artifact, passed):
     """Fixture issuer for lab history. Live work is signed inside each worker."""
     receipt = delivery(task, step, requester, worker, artifact, passed)
@@ -94,18 +95,28 @@ def eigen(ids, anchors, edges, *, explain=None):
         total = sum(row.values())
         C[i] = {j: v / total for j, v in row.items()} if total else p
     t = p
-    for iteration in range(1,201):
+    for iteration in range(1, 201):
         nxt = {j: 0.8 * sum(C[i][j] * t[i] for i in ids) + 0.2 * p[j] for j in ids}
         residual = sum(abs(nxt[i] - t[i]) for i in ids)
         if residual < 1e-6:
             if explain is not None:
                 explain.update(iterations=iteration, residual=residual, restart=0.2)
                 explain["agents"] = {
-                    j:dict(seed=0.2*p[j], incoming=[
-                        dict(source=i, local=max(0,edges.get((i,j),0)),
-                             weight=C[i][j], mass=t[i], contribution=0.8*C[i][j]*t[i])
-                        for i in ids if C[i][j]*t[i]>0
-                    ]) for j in ids
+                    j: dict(
+                        seed=0.2 * p[j],
+                        incoming=[
+                            dict(
+                                source=i,
+                                local=max(0, edges.get((i, j), 0)),
+                                weight=C[i][j],
+                                mass=t[i],
+                                contribution=0.8 * C[i][j] * t[i],
+                            )
+                            for i in ids
+                            if C[i][j] * t[i] > 0
+                        ],
+                    )
+                    for j in ids
                 }
             return nxt
         t = nxt
@@ -140,7 +151,19 @@ def recalc(s):
             "paused",
         ):
             control(s, i, "quarantine", "low trust" if v < MIN_TRUST else "two strikes")
-    log(s, "Trust recalculated", changes=changes, calculation=calculation,
-        edges=[dict(source=profiles[i].name, target=profiles[j].name, net=n, clipped=max(0,n))
-               for (i,j),n in edges.items()])
+    log(
+        s,
+        "Trust recalculated",
+        changes=changes,
+        calculation=calculation,
+        edges=[
+            dict(
+                source=profiles[i].name,
+                target=profiles[j].name,
+                net=n,
+                clipped=max(0, n),
+            )
+            for (i, j), n in edges.items()
+        ],
+    )
     return changes

@@ -1,4 +1,5 @@
 """A passive, deliberately weak evaluator. It has no write access to a registry."""
+
 from pydantic import Field
 from typing import Literal
 from backend.models import Record
@@ -18,6 +19,11 @@ def compare(samples, naive_rule, rejected, metric, policy):
     total = len(samples)
     if not total or not 0 <= rejected <= total:
         raise ValueError("INVALID_COMPARISON")
-    return dict(metric=metric, policy=policy, total=total,
-                baseline=sum(bool(naive_rule(x)) for x in samples),
-                defended=total-rejected, rejection_rate=rejected/total)
+    return dict(
+        metric=metric,
+        policy=policy,
+        total=total,
+        baseline=sum(bool(naive_rule(x)) for x in samples),
+        defended=total - rejected,
+        rejection_rate=rejected / total,
+    )

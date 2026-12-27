@@ -1,4 +1,5 @@
 """Deadline-bound parent end of a private pipe. No worker receives a database handle."""
+
 import base64
 import json
 import subprocess
@@ -16,14 +17,24 @@ class WorkerFault(Exception):
 class Worker:
     def __init__(self, secret, role, fault=None, citations=1):
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "backend.agents.worker"], cwd=ROOT,
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-            encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            [sys.executable, "-m", "backend.agents.worker"],
+            cwd=ROOT,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         self.io = ThreadPoolExecutor(max_workers=1)
         self.fault = fault
-        self.write(dict(key=base64.b64encode(secret).decode(), role=role,
-                        fault=fault, citations=citations))
+        self.write(
+            dict(
+                key=base64.b64encode(secret).decode(),
+                role=role,
+                fault=fault,
+                citations=citations,
+            )
+        )
 
     def write(self, request):
         self.process.stdin.write(json.dumps(request) + "\n")

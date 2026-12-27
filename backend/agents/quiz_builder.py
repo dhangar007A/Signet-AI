@@ -7,6 +7,7 @@ def order(facts):
     key = os.getenv("LLM_API_KEY")
     if os.getenv("LLM_PROVIDER") == "local" and key:
         import httpx
+
         try:
             response = httpx.post(
                 "http://127.0.0.1:8080/order",

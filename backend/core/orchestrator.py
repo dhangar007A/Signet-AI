@@ -65,8 +65,15 @@ def seed(s):
         for step, owner in zip(STEPS, ["atlas", "lumen", "prism"]):
             enroll(s, step[0], owner, [skill(step)], [step[2]], True, step[-1])
         alternate = skill(STEPS[1]).model_copy(update={"tag": "quiz_design"})
-        enroll(s, "ReviewDeckAgent", "cedar", [alternate], [STEPS[1][2]], True,
-               "Build a review deck from the last five source facts")
+        enroll(
+            s,
+            "ReviewDeckAgent",
+            "cedar",
+            [alternate],
+            [STEPS[1][2]],
+            True,
+            "Build a review deck from the last five source facts",
+        )
         recalc(s)
 
 
@@ -75,23 +82,33 @@ def execute(process, index, inputs):
     artifact = env.payload["artifact"]
     if index == 0:
         extracted = Facts.model_validate(artifact)
-        evidence = {f["source_quote_id"]: (f["concept"], f["definition"]) for f in extracted.facts}
+        evidence = {
+            f["source_quote_id"]: (f["concept"], f["definition"])
+            for f in extracted.facts
+        }
         expected = {
             ref: tuple(part.strip() for part in line.split("|", 1))
             for ref, line in inputs[0]["passages"].items()
         }
-        valid = (extracted.topic == inputs[0]["topic"]
-                 and len(extracted.facts) == len(expected) and evidence == expected)
+        valid = (
+            extracted.topic == inputs[0]["topic"]
+            and len(extracted.facts) == len(expected)
+            and evidence == expected
+        )
         errors = [] if valid else ["SOURCE_MISMATCH"]
     elif index == 1:
         errors = AuditVerifierAgent.run(inputs[0], artifact)["errors"]
     else:
         expected = AuditVerifierAgent.run(*inputs)
-        errors = [] if artifact == expected and expected["passed"] else ["INVALID_AUDIT"]
+        errors = (
+            [] if artifact == expected and expected["passed"] else ["INVALID_AUDIT"]
+        )
     return env, errors
 
 
-def pipeline(s, brief=DEFAULT, delay=0, *, faulty=None, faults=None, citations=1, task=None):
+def pipeline(
+    s, brief=DEFAULT, delay=0, *, faulty=None, faults=None, citations=1, task=None
+):
     with ExitStack() as stack:
         task = task or uuid4().hex
         requester = s.named("Orchestrator")
@@ -102,8 +119,13 @@ def pipeline(s, brief=DEFAULT, delay=0, *, faulty=None, faults=None, citations=1
 
         for index, (_, tag, scope, *_) in enumerate(STEPS):
             inputs = outputs.copy() if index else [brief.model_dump()]
-            job = dict(task_id=task, subtask_id=tag, scope=scope,
-                       requester=requester, input_hash=digest(inputs))
+            job = dict(
+                task_id=task,
+                subtask_id=tag,
+                scope=scope,
+                requester=requester,
+                input_hash=digest(inputs),
+            )
 
             def solicit(profile, successes, attempts):
                 worker = profile.agent_id
@@ -116,15 +138,30 @@ def pipeline(s, brief=DEFAULT, delay=0, *, faulty=None, faults=None, citations=1
                         stack.callback(proc.close)
                         processes[worker] = proc
                     proc = processes[worker]
-                    bid = proc.request("bid", job=job, successes=successes, attempts=attempts)
+                    bid = proc.request(
+                        "bid", job=job, successes=successes, attempts=attempts
+                    )
                     with s.lock:
                         data = check(s, bid, "bid")
-                        if (bid.agent_id != worker or data.get("pid") != proc.process.pid
-                            or data.get("confidence") != (1 + successes) / (2 + attempts)
-                            or any(data.get(k) != v for k,v in job.items())):
+                        if (
+                            bid.agent_id != worker
+                            or data.get("pid") != proc.process.pid
+                            or data.get("confidence")
+                            != (1 + successes) / (2 + attempts)
+                            or any(data.get(k) != v for k, v in job.items())
+                        ):
                             raise ValueError("BID_MISMATCH")
-                        log(s, "Signed proposal", worker=profile.name, envelope=bid.model_dump())
-                    return dict(pid=data["pid"], confidence=data["confidence"], attempts=attempts)
+                        log(
+                            s,
+                            "Signed proposal",
+                            worker=profile.name,
+                            envelope=bid.model_dump(),
+                        )
+                    return dict(
+                        pid=data["pid"],
+                        confidence=data["confidence"],
+                        attempts=attempts,
+                    )
                 except (WorkerFault, ValueError, OSError) as exc:
                     log(s, "Bid declined", worker=profile.name, reason=str(exc))
                     return None
@@ -139,17 +176,28 @@ def pipeline(s, brief=DEFAULT, delay=0, *, faulty=None, faults=None, citations=1
                 try:
                     if delay:
                         time.sleep(delay)
-                    intent = process.request("execute", context=dict(**job, lease_id=lease.lease_id))
+                    intent = process.request(
+                        "execute",
+                        context=dict(**job, lease_id=lease.lease_id),
+                        issuer=keys[requester],
+                        token=lease.model_dump(),
+                    )
                     with s.transaction():
                         gate(s, lease, intent, "execute", scope)
                     env, errors = execute(process, index, inputs)
                     artifact = env.payload["artifact"]
-                    receipt = delivery(task, tag, requester, worker, artifact, not errors)
-                    receipt.worker_signature = process.request("receipt", body=body(receipt))
+                    receipt = delivery(
+                        task, tag, requester, worker, artifact, not errors
+                    )
+                    receipt.worker_signature = process.request(
+                        "receipt", body=body(receipt)
+                    )
                 except WorkerFault as exc:
                     with s.transaction():
-                        s.sql("UPDATE leases SET revoked=1 WHERE id=?", (lease.lease_id,))
-                        if card(s,worker).status != "active":
+                        s.sql(
+                            "UPDATE leases SET revoked=1 WHERE id=?", (lease.lease_id,)
+                        )
+                        if card(s, worker).status != "active":
                             raise ValueError("INACTIVE_OR_MISMATCH")
                         log(s, "Failover", worker=name, reason=[str(exc)], task=task)
                     failed.add(worker)
@@ -157,11 +205,13 @@ def pipeline(s, brief=DEFAULT, delay=0, *, faulty=None, faults=None, citations=1
 
                 with s.transaction():
                     gate(s, lease, env, "submit", scope)
-                    if any(env.payload.get(k) != v for k,v in job.items()):
+                    if any(env.payload.get(k) != v for k, v in job.items()):
                         raise ValueError("INPUT_MISMATCH")
                     s.sql("UPDATE leases SET revoked=1 WHERE id=?", (lease.lease_id,))
                     log(s, "Artifact", worker=name, submission=env.model_dump())
-                    log(s, "Verification", worker=name, passed=not errors, errors=errors)
+                    log(
+                        s, "Verification", worker=name, passed=not errors, errors=errors
+                    )
                     commit_receipt(s, receipt)
                     recalc(s)
                     if errors:

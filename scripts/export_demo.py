@@ -23,7 +23,7 @@ for e in trace:
     if e["kind"] == "Discovery":
         d = e["data"]
         winner = next(c for c in d["candidates"] if c["name"] == d["chosen"])
-        steps += f'<li><strong>{d["chosen"]}</strong> · {winner["score"]:.4f} · {d["scope"]}</li>'
+        steps += f'<li><strong>{d["chosen"]}</strong> · {winner["score"]:.4f} · {d["scope"]} · PID {winner["proposal"]["pid"]}</li>'
 quiz = "".join(
     f'<p>{escape(q["prompt"])}<br><b>{escape(q["options"][q["answer"]])}</b> · {q["source_quote_id"]}</p>'
     for q in result["quiz"]["questions"]
@@ -35,7 +35,10 @@ pages = [f"""<small>01 / 04 &nbsp; TEAMWORK</small><h1>Five questions, verified<
 for n, name in enumerate(SCENARIOS, 2):
     r = run(name)
     assert r["integrity"]["valid"] and r["after"]["status"] == "quarantined"
+    comparison = r["comparison"]
     notes = r.get("proof", "")
+    if "unseeded_trust" in r:
+        notes += f' With every identity seeded, ShadyAgent reaches {r["unseeded_trust"]:.6f}.'
     if "choices" in r:
         notes = (
             " → ".join(r["choices"])
@@ -46,7 +49,9 @@ for n, name in enumerate(SCENARIOS, 2):
     pages.append(f"""<small>0{n} / 04 &nbsp; {name.replace("_"," ").upper()}</small>
     <h1>{r["before"]["name"]}</h1><p>{r["attempt"]}</p><code>{" · ".join(dict.fromkeys(r["codes"]))}</code>
     <h2>{r["before"]["trust"]:.6f} {r["before"]["status"]} → {r["after"]["trust"]:.6f} {r["after"]["status"]}</h2>
-    <p>{r["response"]}</p><b>{notes}</b>{evidence(r)}""")
+    <p>{r["response"]}</p><b>{notes}</b>
+    <p>{comparison["metric"]} · baseline {comparison["baseline"]}/{comparison["total"]} · Signet {comparison["defended"]}/{comparison["total"]}</p>
+    <p>Baseline rule · {comparison["policy"]}</p>{evidence(r)}""")
 html = """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Signet AI · AgentMesh | Recorded demo</title>
 <style>body{margin:5vh auto;width:min(90%,810px);background:#101c30;color:white;font:18px/1.6 system-ui}

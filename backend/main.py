@@ -28,7 +28,9 @@ def create_app(path=DATABASE, delay=2):
         app.state.store = Store(path)
         seed(app.state.store)
         with app.state.store.transaction():
-            count = app.state.store.sql("UPDATE leases SET revoked=1 WHERE revoked=0").rowcount
+            count = app.state.store.sql(
+                "UPDATE leases SET revoked=1 WHERE revoked=0"
+            ).rowcount
             if count:
                 log(app.state.store, "Recovered abandoned leases", count=count)
         yield
@@ -44,7 +46,7 @@ def create_app(path=DATABASE, delay=2):
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type","Idempotency-Key"],
+        allow_headers=["Content-Type", "Idempotency-Key"],
     )
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -99,7 +101,10 @@ def create_app(path=DATABASE, delay=2):
         return DEFAULT
 
     @app.post("/api/tasks")
-    def task(brief: Brief | None = None, idempotency_key: str | None = Header(None, min_length=1, max_length=100)):
+    def task(
+        brief: Brief | None = None,
+        idempotency_key: str | None = Header(None, min_length=1, max_length=100),
+    ):
         s = app.state.store
         brief = brief or DEFAULT
         task_id = uuid4().hex
@@ -109,14 +114,20 @@ def create_app(path=DATABASE, delay=2):
             if idempotency_key:
                 fingerprint = digest([brief.topic, list(brief.passages.items())])
                 with s.transaction():
-                    row = s.sql("SELECT fingerprint,document FROM requests LEFT JOIN proofs USING(task) WHERE key=?", (idempotency_key,)).fetchone()
+                    row = s.sql(
+                        "SELECT fingerprint,document FROM requests LEFT JOIN proofs USING(task) WHERE key=?",
+                        (idempotency_key,),
+                    ).fetchone()
                     if row:
                         if row["fingerprint"] != fingerprint:
-                            raise HTTPException(409,"IDEMPOTENCY_KEY_REUSED")
+                            raise HTTPException(409, "IDEMPOTENCY_KEY_REUSED")
                         if not row["document"]:
-                            raise HTTPException(409,"TASK_INCOMPLETE_USE_NEW_KEY")
+                            raise HTTPException(409, "TASK_INCOMPLETE_USE_NEW_KEY")
                         return json.loads(row["document"])
-                    s.sql("INSERT INTO requests VALUES(?,?,?)",(idempotency_key,fingerprint,task_id))
+                    s.sql(
+                        "INSERT INTO requests VALUES(?,?,?)",
+                        (idempotency_key, fingerprint, task_id),
+                    )
             return pipeline(s, brief, delay, task=task_id)
         except ValueError as exc:
             with s.transaction():
@@ -130,7 +141,9 @@ def create_app(path=DATABASE, delay=2):
     def latest():
         s = app.state.store
         with s.lock:
-            row = s.sql("SELECT document FROM proofs ORDER BY rowid DESC LIMIT 1").fetchone()
+            row = s.sql(
+                "SELECT document FROM proofs ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
             return json.loads(row[0]) if row else None
 
     @app.post("/api/proofs/verify")

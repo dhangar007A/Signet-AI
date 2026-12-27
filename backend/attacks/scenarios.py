@@ -47,8 +47,10 @@ def impersonation(s, options):
     gate(s, lease, captured, "bid", scope)
     samples = [attacker.forge(victim, action) for action in ("bid", "submit")]
     samples += [captured] * options.replays
-    codes = [blocked(s, lambda: gate(s, lease, env, env.payload["action"], scope))
-             for env in samples]
+    codes = [
+        blocked(s, lambda: gate(s, lease, env, env.payload["action"], scope))
+        for env in samples
+    ]
     # Identity attribution comes from the harness, never the forged DID.
     log(s, "Alert", reason="Harness-linked spoofer", agent=rogue)
     control(s, rogue, "quarantine", "linked spoofing attempt")
@@ -60,22 +62,31 @@ def impersonation(s, options):
         after=snapshot(s, rogue),
         victim_before=original,
         victim_after=snapshot(s, victim),
-        comparison=compare(samples, lambda env:env.agent_id==victim, len(codes),
-                           "Unauthorized messages accepted", "Trust the claimed DID alone."),
+        comparison=compare(
+            samples,
+            lambda env: env.agent_id == victim,
+            len(codes),
+            "Unauthorized messages accepted",
+            "Trust the claimed DID alone.",
+        ),
     )
 
 
 def fake_reviews(s, options):
     ring = [
         enroll(s, name, "shady" if i < 3 else f"alias-{i}")
-        for i, name in enumerate(["ShadyAgent"] + [f"Sybil_{i}" for i in range(1, options.puppets+1)])
+        for i, name in enumerate(
+            ["ShadyAgent"] + [f"Sybil_{i}" for i in range(1, options.puppets + 1)]
+        )
     ]
     target = ring[0]
     before = snapshot(s, target)
     codes = []
     samples = []
     for i in range(options.spam):
-        env = actor(s, ring[1+i%options.puppets]).envelope("review", target=target, rating=5)
+        env = actor(s, ring[1 + i % options.puppets]).envelope(
+            "review", target=target, rating=5
+        )
         samples.append(env)
         codes.append(blocked(s, lambda: review(s, env)))
     for i, agent in enumerate(ring[1:]):
@@ -85,12 +96,19 @@ def fake_reviews(s, options):
     discounted = s.sql("SELECT count(*) FROM receipts WHERE weight=0").fetchone()[0]
     ids = [r["id"] for r in s.rows()]
     # Same receipt graph with every identity pre-trusted, including the fake ones.
-    edges = Counter((r.requester, r.worker) for r, weight in records(s) if weight and r.verified)
+    edges = Counter(
+        (r.requester, r.worker) for r, weight in records(s) if weight and r.verified
+    )
     uniform = eigen(ids, set(ids), edges)
     return dict(
         attempt=f"{len(samples)} fake endorsements and {2*options.puppets} reciprocal jobs across {options.puppets-1} owners.",
-        comparison=compare(samples,lambda e:e.payload["rating"]==5,len(codes),
-                           "Unearned endorsements accepted","Count every five-star rating."),
+        comparison=compare(
+            samples,
+            lambda e: e.payload["rating"] == 5,
+            len(codes),
+            "Unearned endorsements accepted",
+            "Count every five-star rating.",
+        ),
         response=f"{discounted} same-owner reviews carry zero weight. The remaining ring has no incoming anchor path.",
         proof="Ring mass starts at 0. Each iteration adds 0.8 × 0 + 0.2 × 0 = 0.",
         legitimate=snapshot(s, s.named("ScoutAgent")),
@@ -103,7 +121,9 @@ def fake_reviews(s, options):
 
 def bad_work(s, options):
     lazy = enroll(s, "LazySaboteur", "rogue", [skill(STEPS[1])], [STEPS[1][2]])
-    for i, name in enumerate(["Orchestrator", "Orchestrator", "ReviewDeckAgent", "ReviewDeckAgent"]):
+    for i, name in enumerate(
+        ["Orchestrator", "Orchestrator", "ReviewDeckAgent", "ReviewDeckAgent"]
+    ):
         settle(s, f"history-{i}", "fixture", s.named(name), lazy, {"previous": i}, True)
     settle(
         s,
@@ -126,14 +146,29 @@ def bad_work(s, options):
     choices = [e["data"]["chosen"] for e in trace if e["kind"] == "Discovery"]
     if not errors or choices[1:3] != ["LazySaboteur", "QuizBuilderAgent"]:
         raise RuntimeError("Failover not exercised")
-    failure = next(e["id"] for e in trace if e["kind"] == "Verification" and not e["data"]["passed"])
-    attempts = [e["data"]["submission"]["payload"] for e in trace
-                if e["kind"]=="Artifact" and e["data"]["worker"]=="LazySaboteur"]
+    failure = next(
+        e["id"]
+        for e in trace
+        if e["kind"] == "Verification" and not e["data"]["passed"]
+    )
+    attempts = [
+        e["data"]["submission"]["payload"]
+        for e in trace
+        if e["kind"] == "Artifact" and e["data"]["worker"] == "LazySaboteur"
+    ]
     return dict(
         attempt=f"Claim completion with a malformed quiz and {options.citations} fabricated citation(s).",
-        comparison=compare(attempts,lambda x:x["status"]=="completed",len(errors),
-                           "Bad deliveries accepted","Trust the worker's completion flag."),
-        recovery_ms=[trace[-1]["timestamp"]-next(e["timestamp"] for e in trace if e["kind"]=="Failover")],
+        comparison=compare(
+            attempts,
+            lambda x: x["status"] == "completed",
+            len(errors),
+            "Bad deliveries accepted",
+            "Trust the worker's completion flag.",
+        ),
+        recovery_ms=[
+            trace[-1]["timestamp"]
+            - next(e["timestamp"] for e in trace if e["kind"] == "Failover")
+        ],
         response="Rejected the quiz. Two prior requester wins minus three fell to zero. Rediscovery selected QuizBuilderAgent.",
         slash=next(
             e["data"]["changes"]["LazySaboteur"]
@@ -158,7 +193,13 @@ def run(name, options=None):
     try:
         seed(s)
         report = (SCENARIOS | EXTRAS)[name](s, options)
-        return dict(name=name, **report, trace=events(s), integrity=verify_chain(s),
-                    options=options.model_dump(), elapsed_ms=round((perf_counter()-started)*1000))
+        return dict(
+            name=name,
+            **report,
+            trace=events(s),
+            integrity=verify_chain(s),
+            options=options.model_dump(),
+            elapsed_ms=round((perf_counter() - started) * 1000),
+        )
     finally:
         s.db.close()

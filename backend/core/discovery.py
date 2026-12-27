@@ -10,7 +10,9 @@ SYNONYMS = {
 }
 
 
-def discover(s, skill, scope, excluded=(), min_trust_threshold=MIN_TRUST, *, solicit=None):
+def discover(
+    s, skill, scope, excluded=(), min_trust_threshold=MIN_TRUST, *, solicit=None
+):
     trace = []
     with s.lock:
         history = [(r.worker, r.verified) for r, w in records(s) if w]

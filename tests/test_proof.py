@@ -20,7 +20,9 @@ def test_verified_without_db(s):
     assert not inspect_proof(data, s.named("ScoutAgent"))["valid"]
 
 
-@pytest.mark.parametrize("field", ["packet", "quiz", "audit", "brief", "receipts", "signature", "keys"])
+@pytest.mark.parametrize(
+    "field", ["packet", "quiz", "audit", "brief", "receipts", "signature", "keys"]
+)
 def test_tamper(s, field):
     data = pipeline(s)
     if field == "receipts":
@@ -42,7 +44,11 @@ def test_live_backup(s):
     assert second["receipts"][1]["worker"] == s.named("ReviewDeckAgent")
     assert second["quiz"] != first["quiz"]
     assert inspect_proof(second, s.named("Orchestrator"))["valid"]
-    choices = [e["data"] for e in events(s) if e["kind"]=="Discovery" and e["data"]["skill"]=="rubric_synthesis"]
+    choices = [
+        e["data"]
+        for e in events(s)
+        if e["kind"] == "Discovery" and e["data"]["skill"] == "rubric_synthesis"
+    ]
     assert len([c for c in choices[0]["candidates"] if not c["rejected"]]) == 2
 
 
@@ -50,7 +56,7 @@ def test_bad_work_proof_excludes_failed_delivery():
     report = run("bad_work")
     data = report["result"]
     assert inspect_proof(data, data["coordinator"])["valid"]
-    assert len([e for e in report["trace"] if e["kind"]=="Failover"]) == 1
+    assert len([e for e in report["trace"] if e["kind"] == "Failover"]) == 1
 
 
 def test_duplicate_settlement(s):
@@ -62,17 +68,22 @@ def test_duplicate_settlement(s):
 
 def test_reject_edited_card(s):
     scout = s.named("ScoutAgent")
-    s.sql("UPDATE agents SET card=json_set(card,'$.owner_id','changed') WHERE id=?", (scout,))
+    s.sql(
+        "UPDATE agents SET card=json_set(card,'$.owner_id','changed') WHERE id=?",
+        (scout,),
+    )
     with pytest.raises(ValueError, match="INVALID_SIGNATURE"):
         card(s, scout)
 
 
 def test_proof_endpoint():
-    with TestClient(create_app(":memory:",0)) as client:
+    with TestClient(create_app(":memory:", 0)) as client:
         original = client.post("/api/tasks").json()
-        assert client.post("/api/proofs/verify",json=original).json()["valid"]
+        assert client.post("/api/proofs/verify", json=original).json()["valid"]
         edited = deepcopy(original)
         edited["quiz"]["questions"][0]["answer"] = 3
-        result = client.post("/api/proofs/verify",json=edited).json()
-        assert result == dict(valid=False, reason="ARTIFACT_CHANGED", stage="rubric_synthesis")
+        result = client.post("/api/proofs/verify", json=edited).json()
+        assert result == dict(
+            valid=False, reason="ARTIFACT_CHANGED", stage="rubric_synthesis"
+        )
         assert client.get("/api/tasks/latest").json() == original

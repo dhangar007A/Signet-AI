@@ -19,8 +19,6 @@ class ScoutAgent:
         facts = []
         for ref, line in brief.passages.items():
             concept, _, definition = line.partition("|")
-            if not ref.strip() or not concept.strip() or not definition.strip():
-                raise ValueError("Expected quote ID and Concept | Definition")
             facts.append(
                 dict(
                     concept=concept.strip(),
@@ -28,7 +26,4 @@ class ScoutAgent:
                     source_quote_id=ref,
                 )
             )
-        for field in ("concept", "definition"):
-            if len({f[field].casefold() for f in facts}) != len(facts):
-                raise ValueError("Duplicate " + field)
         return Facts(topic=brief.topic, facts=facts).model_dump()

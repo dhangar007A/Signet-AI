@@ -1,5 +1,5 @@
 from typing import Annotated, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Record(BaseModel):
@@ -68,8 +68,23 @@ class AuditEvent(Record):
 
 class Brief(Record):
     topic: str = Field(min_length=1, max_length=100)
-    passages: dict[Annotated[str, Field(min_length=1, max_length=64)],
-                   Annotated[str, Field(min_length=3, max_length=1000)]] = Field(min_length=5, max_length=30)
+    passages: dict[
+        Annotated[str, Field(min_length=1, max_length=64)],
+        Annotated[str, Field(min_length=3, max_length=1000)],
+    ] = Field(min_length=5, max_length=30)
+
+    @model_validator(mode="after")
+    def validate_sources(self):
+        if not self.topic.strip():
+            raise ValueError("Supply a topic")
+        pairs = [line.partition("|") for line in self.passages.values()]
+        if not all(k.strip() for k in self.passages):
+            raise ValueError("Each source needs an ID")
+        for column in (0, 2):
+            values = {row[column].strip().casefold() for row in pairs}
+            if "" in values or len(values) != len(pairs):
+                raise ValueError("Use unique Concept | Definition pairs")
+        return self
 
 
 class Facts(Record):

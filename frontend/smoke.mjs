@@ -50,6 +50,26 @@ try {
   await click("Judge Mode", "Live walkthrough");
   document.querySelector(".judge input").click();
   await click("Start walkthrough", "Save report");
+  let report;
+  const download = dom.window.HTMLAnchorElement.prototype;
+  download.click = function () {
+    report = request(this.href).then((response) => response.json());
+  };
+  await click("Save report", "Save report");
+  const saved = await report;
+  if (
+    saved.findings.length !== 8 ||
+    saved.findings[6].evidence.changed.reason !== "ARTIFACT_CHANGED" ||
+    !saved.findings[7].evidence.valid
+  )
+    throw Error("Invalid report export");
+  const checked = await request(origin + "/api/proofs/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(saved.findings[1].evidence.packet),
+  });
+  if (!(await checked.json()).valid) throw Error("Exported proof rejected");
+  console.log("Report contents and embedded proof OK");
   if (
     !document.querySelector(".scene pre")?.textContent.includes('"valid": true')
   )
