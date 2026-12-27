@@ -1,6 +1,194 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+.secondary {
+  background: white;
+  border: 1px solid #d6deea;
+  border-radius: 9px;
+  padding: 10px 13px;
+  color: #374766;
+}
+.secondary:hover {
+  border-color: #5146df;
+  color: #5146df;
+}
+.working-row,
+.comparison,
+.report h3,
+.ranking > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.working-row {
+  background: #f5f4ff;
+  padding: 10px 16px;
+  flex-wrap: wrap;
+}
+.working-row code {
+  color: #483dba;
+}
+.ranking {
+  padding: 0 16px 12px;
+}
+.ranking > div {
+  font-size: 13px;
+  padding: 6px;
+  flex-wrap: wrap;
+}
+.ranking span {
+  font-size: 12px;
+  color: #60708b;
+}
+.ranking .picked {
+  color: #007a64;
+  background: #edfbf6;
+  border-radius: 6px;
+}
+.meter {
+  min-width: 50px;
+  flex: 1;
+  background: #e8ecf4;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  height: 8px;
+}
+.meter i {
+  background: #6c62eb;
+}
+.meter i + i {
+  background: #12a68a;
+}
+.meter i + i + i {
+  background: #f1b044;
+}
+.report h3,
+.study h3 {
+  font-weight: 650;
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.comparison {
+  margin: 16px 0;
+}
+.comparison > div {
+  flex: 1;
+  background: #f5f7fb;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: #62718a;
+  text-transform: capitalize;
+  font-size: 12px;
+}
+.comparison b {
+  display: block;
+  font: 600 17px monospace;
+  color: #192943;
+  margin: 5px 0;
+}
+.report > code {
+  color: #aa3c52;
+  padding: 3px 8px;
+}
+.packet {
+  margin-bottom: 22px;
+}
+.packet header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.study {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  border-top: 1px solid #e2e8f0;
+  overflow-wrap: anywhere;
+}
+.study article,
+.study aside {
+  padding: 20px 24px;
+  min-width: 0;
+}
+.study aside {
+  background: #f7f9fc;
+}
+.study article h3 {
+  margin-top: 10px;
+}
+.study summary {
+  padding-left: 0;
+}
+.study [role="status"] {
+  font: 13px monospace;
+  color: #4338ca;
+}
+.option {
+  width: 100%;
+  padding: 9px 12px;
+  margin: 6px 0;
+  border: 1px solid #dbe2ee;
+  border-radius: 8px;
+  text-align: left;
+}
+.option b {
+  color: #566680;
+  font: 600 13px monospace;
+}
+.option:not(:disabled):hover {
+  border-color: #5146df;
+  background: #f4f3ff;
+}
+.option:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.option.right {
+  color: #00644c;
+  background: #def7ef;
+}
+.option.wrong {
+  color: #a02b45;
+  background: #fff0f1;
+}
+dialog.editor {
+  padding: 20px;
+  max-height: 84vh;
+  overflow: auto;
+}
+.editor header {
+  padding: 0;
+  min-height: 42px;
+}
+.editor label {
+  display: block;
+  margin: 18px 0;
+  font-weight: 600;
+}
+.editor input,
+.editor textarea {
+  display: block;
+  padding: 10px;
+  border: 1px solid #c3ccde;
+  border-radius: 8px;
+  width: 100%;
+  font: 14px/1.6 monospace;
+  margin-top: 6px;
+}
+.editor button:not(.primary) {
+  color: #5146df;
+}
+@media (max-width: 760px) {
+  .study {
+    grid-template-columns: 1fr;
+  }
+  .report h3 {
+    flex-wrap: wrap;
+  }
+  .title {
+    gap: 10px;
+  }
+}
 :root {
   font:
     15px/1.5 Inter,

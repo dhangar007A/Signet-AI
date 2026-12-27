@@ -13,7 +13,9 @@ import AgentTable from "./components/AgentTable";
 import TaskRunnerPanel from "./components/TaskRunnerPanel";
 import AuditLogViewer from "./components/AuditLogViewer";
 import AttackLabPanel from "./components/AttackLabPanel";
-import { api, State } from "./api";
+import { api, State, Brief, Packet } from "./api";
+import PacketViewer from "./components/PacketViewer";
+import BriefEditor from "./components/BriefEditor";
 import "./style.css";
 const tabs = ["Overview", "Agents", "Attack lab", "Audit trail"];
 function App() {
@@ -22,9 +24,24 @@ function App() {
   const [err, error] = useState(""),
     [offline, disconnect] = useState(false),
     [busy, working] = useState(false);
-  const [result, quiz] = useState<any>(),
+  const [brief, setBrief] = useState<Brief>();
+  const [result, quiz] = useState<Packet>(),
     [report, show] = useState<any>();
   const cursor = useRef(0);
+  const completed = state.events.findLast((e) => e.kind === "Task completed")
+    ?.data.task;
+  useEffect(() => {
+    let active = true;
+    if (completed && completed !== result?.task_id)
+      api<Packet>("tasks/latest")
+        .then((packet) => {
+          if (active) quiz(packet);
+        })
+        .catch((e) => error(e.message));
+    return () => {
+      active = false;
+    };
+  }, [completed]);
   useEffect(() => {
     let live = true,
       timer: number;
@@ -52,9 +69,12 @@ function App() {
     const job = !path.startsWith("agents/");
     if (job) working(true);
     error("");
-    if (path === "tasks") quiz(undefined);
     try {
-      const response = await api(path, true);
+      const response = await api<Packet>(
+        path,
+        true,
+        path === "tasks" ? brief : undefined,
+      );
       if (path === "tasks") quiz(response);
       if (path.startsWith("attacks")) show(response);
     } catch (e) {
@@ -63,7 +83,7 @@ function App() {
       if (job) working(false);
     }
   }
-  const locked = busy || state.running || offline;
+  const locked = busy || state.running || offline || !state.agents.length;
   return (
     <>
       <nav>
@@ -73,7 +93,7 @@ function App() {
               <Hexagon />
               <Network />
             </span>
-            AgentMesh
+            Signet AI
           </strong>
           <div className="tabs">
             {tabs.map((t, i) => {
@@ -109,7 +129,7 @@ function App() {
             <p>
               {
                 [
-                  "Monitor agent collaboration, trust and security.",
+                  "AgentMesh · Discover workers, inspect signed deliveries and challenge the results.",
                   "Select an agent to inspect its signed card and score history.",
                   "Each simulation runs in a fresh, isolated network.",
                   "Inspect signed actions and verify the SHA-256 chain.",
@@ -118,14 +138,17 @@ function App() {
             </p>
           </div>
           {!tab && (
-            <button
-              className="primary"
-              disabled={locked}
-              onClick={() => run("tasks")}
-            >
-              <Play fill="currentColor" />
-              {state.running ? "Running task…" : "Run 3-agent task"}
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <BriefEditor brief={brief} apply={setBrief} disabled={locked} />
+              <button
+                className="primary"
+                disabled={locked}
+                onClick={() => run("tasks")}
+              >
+                <Play fill="currentColor" />
+                {state.running ? "Running task…" : "Run 3-agent task"}
+              </button>
+            </div>
           )}
         </div>
         {err && <p role="alert">{err}</p>}
@@ -135,11 +158,15 @@ function App() {
               <TaskRunnerPanel
                 events={state.events}
                 running={state.running}
-                result={result}
+                topic={brief?.topic || "Distributed systems"}
+                pause={(id) => run("agents/" + id + "/pause")}
               />
             )}
             <AttackLabPanel run={run} busy={locked} report={report} />
           </div>
+        )}
+        {!tab && result && !state.running && (
+          <PacketViewer key={result.task_id} packet={result} />
         )}
         {tab < 2 && <AgentTable agents={state.agents} change={run} />}
         {tab === 3 && <AuditLogViewer events={state.events} />}

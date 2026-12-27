@@ -19,13 +19,19 @@ def main():
         "--demo", action="store_true", help="Run teamwork and all three attacks"
     )
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--export", type=Path, help="Write the signed teamwork packet as JSON")
     args = parser.parse_args()
+    if args.export and args.attack and not args.demo:
+        parser.error("--export requires a teamwork run")
     console = Console(highlight=False, markup=False)
     out = {}
     if args.demo or not args.attack:
         s = Store(":memory:")
         seed(s)
         result = pipeline(s)
+        if args.export:
+            args.export.write_text(json.dumps(result, indent=2),encoding="utf-8")
+            print("Trusted coordinator:",result["coordinator"],file=sys.stderr)
         trace = events(s)
         out["teamwork"] = dict(**result, trace=trace, integrity=verify_chain(s))
         if not args.json:

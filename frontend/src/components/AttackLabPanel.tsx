@@ -6,6 +6,8 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { Log, Details } from "./AuditLogViewer";
+import { Ranking } from "./TaskRunnerPanel";
+import { Entry } from "../api";
 const attacks = [
   ["impersonation", "Impersonation", "Forged signatures & replay"],
   ["fake_reviews", "Fake reviews", "Sybil ring & self-dealing"],
@@ -52,7 +54,10 @@ export default function AttackLabPanel({
       </div>
       {report && (
         <div className="report">
-          <h3>{report.before.name}</h3>
+          <h3>
+            {report.before.name}{" "}
+            <span className="pill quarantined">{report.after.status}</span>
+          </h3>
           <p>{report.attempt}</p>
           <p>
             {report.response} {report.proof}
@@ -60,23 +65,57 @@ export default function AttackLabPanel({
           {Array.from(new Set<string>(report.codes)).map((code) => (
             <code key={code}>{code}</code>
           ))}
-          {["before", "after"].map((k) => (
-            <p key={k}>
-              {k} · {report[k].trust.toFixed(6)} · {report[k].status}
-            </p>
-          ))}
+          <div className="comparison">
+            {["before", "after"].map((k) => (
+              <div key={k}>
+                {k}
+                <b>{report[k].trust.toFixed(6)}</b>
+                {report[k].status}
+              </div>
+            ))}
+          </div>
+          {report.victim_after && (
+            <p>ScoutAgent stayed at {report.victim_after.trust.toFixed(6)}.</p>
+          )}
+          {report.legitimate && (
+            <p>Legitimate ScoutAgent · {report.legitimate.trust.toFixed(6)}</p>
+          )}
           {report.slash && (
             <p>
               At rejection · {report.slash.before.toFixed(6)} →{" "}
               {report.slash.after.toFixed(6)}
             </p>
           )}
-          {report.choices && <p>{report.choices.join(" → ")}</p>}
-          {report.trace
-            .filter((e: any) => e.kind === "Alert")
-            .map((e: any) => (
-              <p key={e.id}>Alert · {e.data.reason}</p>
-            ))}
+          {report.choices && (
+            <>
+              <p>{report.choices.join(" → ")}</p>
+              <p className="pill active">
+                Backup passed · {report.result.quiz.questions.length} verified
+                questions
+              </p>
+              {report.trace
+                .filter(
+                  (e: Entry) =>
+                    e.kind === "Discovery" &&
+                    e.data.skill === "rubric_synthesis",
+                )
+                .map((e: Entry) => (
+                  <details key={e.id}>
+                    <summary>Why {e.data.chosen}?</summary>
+                    <Ranking decision={e} />
+                  </details>
+                ))}
+            </>
+          )}
+          {Array.from(
+            new Set<string>(
+              report.trace
+                .filter((e: Entry) => e.kind === "Alert")
+                .map((e: Entry) => e.data.reason),
+            ),
+          ).map((reason) => (
+            <p key={reason}>Alert · {reason}</p>
+          ))}
           <details>
             <summary>Inspect simulation</summary>
             <Log events={report.trace} />

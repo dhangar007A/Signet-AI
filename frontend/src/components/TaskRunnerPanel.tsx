@@ -1,15 +1,57 @@
 import { Avatar } from "./AgentTable";
-import { Log, Details } from "./AuditLogViewer";
+import { Log } from "./AuditLogViewer";
 import { Entry } from "../api";
-import { BookOpen, Layers, Clock3, CheckCircle2 } from "lucide-react";
+import { BookOpen, Layers, Clock3, CheckCircle2, Pause } from "lucide-react";
+
+type Candidate = {
+  name: string;
+  capability: number;
+  trust: number;
+  reliability: number;
+  score: number;
+  rejected: string[];
+};
+export function Ranking({ decision }: { decision: Entry }) {
+  const rows: Candidate[] = decision.data.candidates;
+  return (
+    <div className="ranking">
+      <p>Skill &amp; permission 45% · EigenTrust 40% · Completion 15%</p>
+      {[...rows]
+        .sort((a, b) => b.score - a.score)
+        .map((c) => (
+          <div
+            key={c.name}
+            className={c.name === decision.data.chosen ? "picked" : ""}
+          >
+            <b>{c.name}</b>
+            {c.rejected.length ? (
+              <span>{c.rejected.join(" · ")}</span>
+            ) : (
+              <>
+                <div className="meter" aria-label="Weighted score">
+                  <i style={{ width: 45 * c.capability + "%" }} />
+                  <i style={{ width: 40 * c.trust + "%" }} />
+                  <i style={{ width: 15 * c.reliability + "%" }} />
+                </div>
+                <strong>{c.score.toFixed(4)}</strong>
+              </>
+            )}
+          </div>
+        ))}
+    </div>
+  );
+}
+
 export default function TaskRunnerPanel({
   events,
-  result,
   running,
+  topic,
+  pause,
 }: {
   events: Entry[];
-  result: any;
   running: boolean;
+  topic: string;
+  pause: (id: string) => void;
 }) {
   const start = events.findLastIndex((e) => e.kind === "Task started");
   const trace =
@@ -18,11 +60,16 @@ export default function TaskRunnerPanel({
       : events
           .slice(start)
           .filter(
-            (e) => !["Attack lab", "Signature verified"].includes(e.kind),
+            (e) =>
+              !["Attack lab", "Signature verified", "Control"].includes(e.kind),
           );
+  const decisions = trace.filter((e) => e.kind === "Discovery");
   const done = trace.filter(
     (e) => e.kind === "Verification" && e.data.passed,
   ).length;
+  const complete = trace.some((e) => e.kind === "Task completed");
+  const active = running && trace.findLast((e) => e.kind === "Lease granted");
+  const ended = trace.findLast((e) => e.kind === "Task stopped");
   return (
     <section className="runner">
       <header>
@@ -32,34 +79,36 @@ export default function TaskRunnerPanel({
         </h2>
         <span
           className={
-            "pill " + (running ? "running" : done === 3 ? "active" : "")
+            "pill " +
+            (running ? "running" : complete ? "active" : ended ? "paused" : "")
           }
         >
           {running
             ? "Running"
-            : done === 3
+            : complete
               ? "Verified"
-              : trace.length
+              : ended
                 ? "Stopped"
                 : "Ready"}
         </span>
       </header>
       <div className="diagram">
-        {["ScoutAgent", "QuizBuilderAgent", "AuditVerifierAgent"].map(
-          (name, i) => (
-            <div key={name} className={running && done === i ? "working" : ""}>
-              <Avatar index={i} />
-              <b>{name}</b>
-              <p>{["Extract facts", "Build quiz", "Verify answers"][i]}</p>
+        {["Extract facts", "Build quiz", "Verify answers"].map((label, i) => {
+          const name = decisions[i]?.data.chosen;
+          return (
+            <div key={i} className={running && done === i ? "working" : ""}>
+              <Avatar index={name === "ReviewDeckAgent" ? 4 : i} />
+              <b>{name || ["Researcher", "Quiz builder", "Verifier"][i]}</b>
+              <p>{label}</p>
               {done > i && <CheckCircle2 className="check" size={17} />}
             </div>
-          ),
-        )}
+          );
+        })}
       </div>
       <footer>
         <span>
           <Layers />
-          Distributed systems
+          {running ? trace[0]?.data.topic : topic}
         </span>
         <span>5 questions</span>
         <span>
@@ -67,39 +116,41 @@ export default function TaskRunnerPanel({
           120s leases
         </span>
       </footer>
-      {trace.length > 0 && (
-        <details open={running}>
-          <summary>Execution trace · {trace.length} events</summary>
-          <Log events={trace} />
+      {active && (
+        <div className="working-row" aria-live="polite">
+          <code>{active.data.lease.allowed_scope[0]}</code>
+          <button
+            className="secondary kill"
+            onClick={() => pause(active.data.lease.grantee_id)}
+          >
+            <Pause />
+            Pause {active.data.worker}
+          </button>
+        </div>
+      )}
+      {ended && (
+        <p role="alert">
+          {ended.data.reason}. Check agent status in the registry before
+          retrying.
+        </p>
+      )}
+      {!!decisions.length && (
+        <details className="reasoning" open={running}>
+          <summary>Why these workers? · {decisions.length} decisions</summary>
+          {decisions.map((e) => (
+            <details key={e.id} open={e.data.skill === "rubric_synthesis"}>
+              <summary>
+                {e.data.skill} → {e.data.chosen || "No eligible worker"}
+              </summary>
+              <Ranking decision={e} />
+            </details>
+          ))}
         </details>
       )}
-      {result && (
-        <details open>
-          <summary>Verified quiz · 5 questions</summary>
-          {result.quiz.questions.map((q: any, i: number) => (
-            <article key={i}>
-              <b>
-                {i + 1}. {q.prompt}
-              </b>
-              <ol>
-                {q.options.map((o: string, j: number) => (
-                  <li
-                    key={j}
-                    className={
-                      j === q.answer ? "text-emerald-700 font-semibold" : ""
-                    }
-                  >
-                    {j === q.answer ? "✓ " : ""}
-                    {o}
-                  </li>
-                ))}
-              </ol>
-              <p>
-                {q.bloom} · {q.explanation}
-              </p>
-            </article>
-          ))}
-          <Details value={result.packet} />
+      {trace.length > 0 && (
+        <details>
+          <summary>Execution trace · {trace.length} events</summary>
+          <Log events={trace} />
         </details>
       )}
     </section>

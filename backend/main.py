@@ -87,6 +87,10 @@ def create_app(path=DATABASE, delay=2):
         except ValueError as exc:
             raise HTTPException(409, str(exc))
 
+    @app.get("/api/brief")
+    def default_brief():
+        return DEFAULT
+
     @app.post("/api/tasks")
     def task(brief: Brief | None = None):
         s = app.state.store

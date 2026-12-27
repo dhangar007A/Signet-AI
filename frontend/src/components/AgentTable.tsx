@@ -8,10 +8,11 @@ import {
   ClipboardList,
   ShieldCheck,
   Workflow,
+  Layers,
 } from "lucide-react";
 import { Agent } from "../api";
 import { Details } from "./AuditLogViewer";
-export const icons = [ScanSearch, ClipboardList, ShieldCheck, Workflow];
+export const icons = [ScanSearch, ClipboardList, ShieldCheck, Workflow, Layers];
 export function Avatar({ index }: { index: number }) {
   const Icon = icons[index];
   return (
@@ -58,7 +59,7 @@ export default function AgentTable({
               <tr key={a.agent_id}>
                 <td>
                   <button className="name" onClick={() => set(a)}>
-                    <Avatar index={(i + 3) % 4} />
+                    <Avatar index={i === 4 ? 4 : (i + 3) % 4} />
                     <span>
                       {a.name}
                       <code>
