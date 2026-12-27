@@ -1,5 +1,5 @@
 from backend.db import Store
-from backend.agents.bad_agents import ShadowSpoofer, LazySaboteur
+from backend.agents.bad_agents import ShadowSpoofer
 from backend.core.registry import enroll, actor, card, control
 from backend.core.orchestrator import seed, pipeline, skill, STEPS
 from backend.core.trust import review, settle, recalc
@@ -104,7 +104,7 @@ def bad_work(s):
     )
     recalc(s)
     before = snapshot(s, lazy)
-    result = pipeline(s, builders={lazy: LazySaboteur})
+    result = pipeline(s, faulty=lazy)
     trace = events(s)
     errors = [
         e["data"]["errors"]

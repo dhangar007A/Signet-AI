@@ -2,7 +2,9 @@ from contextlib import asynccontextmanager
 import json
 from threading import Lock
 from typing import Literal
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Header
+from uuid import uuid4
+from backend.core.crypto import digest
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -24,6 +26,10 @@ def create_app(path=DATABASE, delay=2):
     async def lifespan(app):
         app.state.store = Store(path)
         seed(app.state.store)
+        with app.state.store.transaction():
+            count = app.state.store.sql("UPDATE leases SET revoked=1 WHERE revoked=0").rowcount
+            if count:
+                log(app.state.store, "Recovered abandoned leases", count=count)
         yield
         app.state.store.db.close()
 
@@ -37,7 +43,7 @@ def create_app(path=DATABASE, delay=2):
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type","Idempotency-Key"],
     )
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -92,12 +98,25 @@ def create_app(path=DATABASE, delay=2):
         return DEFAULT
 
     @app.post("/api/tasks")
-    def task(brief: Brief | None = None):
+    def task(brief: Brief | None = None, idempotency_key: str | None = Header(None, min_length=1, max_length=100)):
         s = app.state.store
+        brief = brief or DEFAULT
+        task_id = uuid4().hex
         if not busy.acquire(False):
             raise HTTPException(409, "Task already running")
         try:
-            return pipeline(s, brief or DEFAULT, delay)
+            if idempotency_key:
+                fingerprint = digest([brief.topic, list(brief.passages.items())])
+                with s.transaction():
+                    row = s.sql("SELECT fingerprint,document FROM requests LEFT JOIN proofs USING(task) WHERE key=?", (idempotency_key,)).fetchone()
+                    if row:
+                        if row["fingerprint"] != fingerprint:
+                            raise HTTPException(409,"IDEMPOTENCY_KEY_REUSED")
+                        if not row["document"]:
+                            raise HTTPException(409,"TASK_INCOMPLETE_USE_NEW_KEY")
+                        return json.loads(row["document"])
+                    s.sql("INSERT INTO requests VALUES(?,?,?)",(idempotency_key,fingerprint,task_id))
+            return pipeline(s, brief, delay, task=task_id)
         except ValueError as exc:
             with s.transaction():
                 s.sql("UPDATE leases SET revoked=1 WHERE revoked=0")

@@ -1,15 +1,17 @@
 import time
 import json
+from contextlib import ExitStack
 from uuid import uuid4
 from backend.models import Skill, Brief, Facts, Quiz, Bundle, Verdict
-from backend.agents.scout import ScoutAgent, DEFAULT
-from backend.agents.quiz_builder import QuizBuilderAgent, ReviewDeckAgent
+from backend.agents.scout import DEFAULT
 from backend.agents.verifier import AuditVerifierAgent
-from .registry import actor, enroll, card
+from .registry import actor, enroll, card, check
+from .runtime import Worker, WorkerFault
+from .crypto import digest
 from .audit import log
 from .discovery import discover
 from .leases import issue, gate
-from .trust import settle, recalc
+from .trust import delivery, commit_receipt, body, recalc
 from .proof import seal, inspect_proof
 
 STEPS = [
@@ -68,89 +70,115 @@ def seed(s):
         recalc(s)
 
 
-def execute(index, builder, brief, outputs):
+def execute(process, index, inputs):
+    env = process.request("work", inputs=inputs)
+    artifact = env.payload["artifact"]
     if index == 0:
-        packet = ScoutAgent.run(brief)
-        extracted = Facts.model_validate(packet)
-        evidence = {
-            f["source_quote_id"]: (f["concept"], f["definition"])
-            for f in extracted.facts
-        }
+        extracted = Facts.model_validate(artifact)
+        evidence = {f["source_quote_id"]: (f["concept"], f["definition"]) for f in extracted.facts}
         expected = {
             ref: tuple(part.strip() for part in line.split("|", 1))
-            for ref, line in brief.passages.items()
+            for ref, line in inputs[0]["passages"].items()
         }
-        valid = (
-            extracted.topic == brief.topic
-            and len(extracted.facts) == len(expected)
-            and evidence == expected
-        )
-        return packet, [] if valid else ["SOURCE_MISMATCH"]
-    if index == 1:
-        quiz = builder.run(outputs[0])
-        return quiz, AuditVerifierAgent.run(outputs[0], quiz)["errors"]
-    verdict = AuditVerifierAgent.run(*outputs)
-    return verdict, verdict["errors"]
+        valid = (extracted.topic == inputs[0]["topic"]
+                 and len(extracted.facts) == len(expected) and evidence == expected)
+        errors = [] if valid else ["SOURCE_MISMATCH"]
+    elif index == 1:
+        errors = AuditVerifierAgent.run(inputs[0], artifact)["errors"]
+    else:
+        expected = AuditVerifierAgent.run(*inputs)
+        errors = [] if artifact == expected and expected["passed"] else ["INVALID_AUDIT"]
+    return env, errors
 
 
-def pipeline(s, brief=DEFAULT, delay=0, *, builders=None):
-    # Bind implementations to registered identities. Only the lab adds test workers.
-    implementations = {
-        s.named("QuizBuilderAgent"): QuizBuilderAgent,
-        s.named("ReviewDeckAgent"): ReviewDeckAgent,
-        **(builders or {}),
-    }
-    task = uuid4().hex
-    requester = s.named("Orchestrator")
-    outputs = []
-    receipts = []
-    keys = {requester: card(s, requester).public_key_b64}
-    log(s, "Task started", task=task, topic=brief.topic)
-    for index, (_, tag, scope, *_) in enumerate(STEPS):
-        failed = set()
-        while True:
-            # Keep the explanation even when all candidates are rejected.
-            with s.lock:
-                worker = discover(s, tag, scope, failed)
-            with s.transaction():
-                name = card(s, worker).name
-                signer = actor(s, worker)
-                lease = issue(s, task, tag, requester, worker, [scope])
-                context = dict(
-                    lease_id=lease.lease_id, task_id=task, subtask_id=tag, scope=scope
-                )
-                gate(s, lease, signer.envelope("bid", **context), "bid", scope)
-            # No transaction across computation. Human controls can interrupt here.
-            if delay:
-                time.sleep(delay)
-            with s.transaction():
-                gate(s, lease, signer.envelope("execute", **context), "execute", scope)
-            artifact, errors = execute(index, implementations.get(worker), brief, outputs)
-            with s.transaction():
-                env = signer.envelope(
-                    "submit", **context, status="completed", artifact=artifact
-                )
-                gate(s, lease, env, "submit", scope)
-                s.sql("UPDATE leases SET revoked=1 WHERE id=?", (lease.lease_id,))
-                log(s, "Artifact", worker=name, submission=env.model_dump())
-                log(s, "Verification", worker=name, passed=not errors, errors=errors)
-                receipt = settle(s, task, tag, requester, worker, artifact, not errors)
-                recalc(s)
-                if errors:
+def pipeline(s, brief=DEFAULT, delay=0, *, faulty=None, faults=None, citations=1, task=None):
+    with ExitStack() as stack:
+        task = task or uuid4().hex
+        requester = s.named("Orchestrator")
+        outputs, receipts = [], []
+        keys = {requester: card(s, requester).public_key_b64}
+        processes = {}
+        log(s, "Task started", task=task, topic=brief.topic)
+
+        for index, (_, tag, scope, *_) in enumerate(STEPS):
+            inputs = outputs.copy() if index else [brief.model_dump()]
+            job = dict(task_id=task, subtask_id=tag, scope=scope,
+                       requester=requester, input_hash=digest(inputs))
+
+            def solicit(profile, successes, attempts):
+                worker = profile.agent_id
+                try:
+                    if worker not in processes:
+                        with s.lock:
+                            key = s.get(worker)["secret"]
+                        role = "faulty" if worker == faulty else profile.name
+                        proc = Worker(key, role, (faults or {}).get(worker), citations)
+                        stack.callback(proc.close)
+                        processes[worker] = proc
+                    proc = processes[worker]
+                    bid = proc.request("bid", job=job, successes=successes, attempts=attempts)
+                    with s.lock:
+                        data = check(s, bid, "bid")
+                        if (bid.agent_id != worker or data.get("pid") != proc.process.pid
+                            or data.get("confidence") != (1 + successes) / (2 + attempts)
+                            or any(data.get(k) != v for k,v in job.items())):
+                            raise ValueError("BID_MISMATCH")
+                        log(s, "Signed proposal", worker=profile.name, envelope=bid.model_dump())
+                    return dict(pid=data["pid"], confidence=data["confidence"], attempts=attempts)
+                except (WorkerFault, ValueError, OSError) as exc:
+                    log(s, "Bid declined", worker=profile.name, reason=str(exc))
+                    return None
+
+            failed = set()
+            while True:
+                worker = discover(s, tag, scope, failed, solicit=solicit)
+                process = processes[worker]
+                with s.transaction():
+                    name = card(s, worker).name
+                    lease = issue(s, task, tag, requester, worker, [scope])
+                try:
+                    if delay:
+                        time.sleep(delay)
+                    intent = process.request("execute", context=dict(**job, lease_id=lease.lease_id))
+                    with s.transaction():
+                        gate(s, lease, intent, "execute", scope)
+                    env, errors = execute(process, index, inputs)
+                    artifact = env.payload["artifact"]
+                    receipt = delivery(task, tag, requester, worker, artifact, not errors)
+                    receipt.worker_signature = process.request("receipt", body=body(receipt))
+                except WorkerFault as exc:
+                    with s.transaction():
+                        s.sql("UPDATE leases SET revoked=1 WHERE id=?", (lease.lease_id,))
+                        if card(s,worker).status != "active":
+                            raise ValueError("INACTIVE_OR_MISMATCH")
+                        log(s, "Failover", worker=name, reason=[str(exc)], task=task)
                     failed.add(worker)
-                    log(s, "Failover", worker=name, reason=errors)
-                else:
-                    receipts.append(receipt)
-                    keys[worker] = card(s, worker).public_key_b64
-                    outputs.append(artifact)
-                    break
-    with s.transaction():
-        if card(s, requester).status != "active":
-            raise ValueError("INACTIVE_OR_MISMATCH")
-        result = seal(actor(s, requester), brief, outputs, receipts, keys)
-        proof = inspect_proof(result, requester)
-        if not proof["valid"]:
-            raise ValueError(proof["reason"])
-        s.sql("INSERT INTO proofs VALUES(?,?)", (task, json.dumps(result)))
-        log(s, "Task completed", task=task, proof=proof)
-    return result
+                    continue
+
+                with s.transaction():
+                    gate(s, lease, env, "submit", scope)
+                    if any(env.payload.get(k) != v for k,v in job.items()):
+                        raise ValueError("INPUT_MISMATCH")
+                    s.sql("UPDATE leases SET revoked=1 WHERE id=?", (lease.lease_id,))
+                    log(s, "Artifact", worker=name, submission=env.model_dump())
+                    log(s, "Verification", worker=name, passed=not errors, errors=errors)
+                    commit_receipt(s, receipt)
+                    recalc(s)
+                    if errors:
+                        failed.add(worker)
+                        log(s, "Failover", worker=name, reason=errors, task=task)
+                    else:
+                        receipts.append(receipt)
+                        keys[worker] = card(s, worker).public_key_b64
+                        outputs.append(artifact)
+                        break
+        with s.transaction():
+            if card(s, requester).status != "active":
+                raise ValueError("INACTIVE_OR_MISMATCH")
+            result = seal(actor(s, requester), brief, outputs, receipts, keys)
+            proof = inspect_proof(result, requester)
+            if not proof["valid"]:
+                raise ValueError(proof["reason"])
+            s.sql("INSERT INTO proofs VALUES(?,?)", (task, json.dumps(result)))
+            log(s, "Task completed", task=task, proof=proof)
+        return result

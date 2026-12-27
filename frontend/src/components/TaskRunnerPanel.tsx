@@ -10,6 +10,7 @@ type Candidate = {
   reliability: number;
   score: number;
   rejected: string[];
+  proposal?:{pid:number;confidence:number;attempts:number}
 };
 export function Ranking({ decision }: { decision: Entry }) {
   const rows: Candidate[] = decision.data.candidates;
@@ -23,7 +24,7 @@ export function Ranking({ decision }: { decision: Entry }) {
             key={c.name}
             className={c.name === decision.data.chosen ? "picked" : ""}
           >
-            <b>{c.name}</b>
+            <div><b>{c.name}</b>{c.proposal&&<code>Signed · PID {c.proposal.pid} · {(c.proposal.confidence*100).toFixed(0)}% reliability over {c.proposal.attempts} jobs</code>}</div>
             {c.rejected.length ? (
               <span>{c.rejected.join(" · ")}</span>
             ) : (

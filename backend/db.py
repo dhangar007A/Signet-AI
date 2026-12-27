@@ -25,6 +25,7 @@ class Store:
         CREATE TRIGGER IF NOT EXISTS immutable_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'append only'); END;
         CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, agent TEXT, score REAL);
         CREATE TABLE IF NOT EXISTS proofs(task TEXT PRIMARY KEY, document TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS requests(key TEXT PRIMARY KEY, fingerprint TEXT, task TEXT UNIQUE);
         """)
 
     @contextmanager

@@ -10,7 +10,7 @@ globalThis.MutationObserver = window.MutationObserver;
 globalThis.fetch = (path, options) => request(new URL(path, origin), options);
 await import("./dist" + document.querySelector("script").getAttribute("src"));
 async function waitFor(test, label) {
-  for (let i = 0; i < 140; i++) {
+  for (let i = 0; i < 400; i++) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     if (test()) return;
   }

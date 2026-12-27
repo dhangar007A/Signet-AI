@@ -11,10 +11,8 @@ def body(receipt):
     return receipt.model_dump(exclude={"requester_signature", "worker_signature"})
 
 
-def settle(s, task, step, requester, worker, artifact, passed):
-    if any(card(s, i).status != "active" for i in (requester, worker)):
-        raise ValueError("INACTIVE_OR_MISMATCH")
-    receipt = Receipt(
+def delivery(task, step, requester, worker, artifact, passed):
+    return Receipt(
         task_receipt_id=uuid4().hex,
         task_id=task,
         subtask_id=step,
@@ -23,8 +21,20 @@ def settle(s, task, step, requester, worker, artifact, passed):
         artifact_hash=digest(artifact),
         verified=passed,
     )
-    receipt.requester_signature = sign(actor(s, requester).key, body(receipt))
+
+def settle(s, task, step, requester, worker, artifact, passed):
+    """Fixture issuer for lab history. Live work is signed inside each worker."""
+    receipt = delivery(task, step, requester, worker, artifact, passed)
     receipt.worker_signature = sign(actor(s, worker).key, body(receipt))
+    return commit_receipt(s, receipt)
+
+
+def commit_receipt(s, receipt):
+    requester, worker = receipt.requester, receipt.worker
+    if any(card(s, i).status != "active" for i in (requester, worker)):
+        raise ValueError("INACTIVE_OR_MISMATCH")
+    verify(card(s, worker).public_key_b64, body(receipt), receipt.worker_signature)
+    receipt.requester_signature = sign(actor(s, requester).key, body(receipt))
     s.sql(
         "INSERT INTO receipts(id,body) VALUES(?,?)",
         (receipt.task_receipt_id, receipt.model_dump_json()),
@@ -34,7 +44,7 @@ def settle(s, task, step, requester, worker, artifact, passed):
         "review",
         task_receipt_id=receipt.task_receipt_id,
         target=worker,
-        rating=5 if passed else 1,
+        rating=5 if receipt.verified else 1,
     )
     review(s, env)
     return receipt

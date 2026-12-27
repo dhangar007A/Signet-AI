@@ -10,11 +10,12 @@ SYNONYMS = {
 }
 
 
-def discover(s, skill, scope, excluded=(), min_trust_threshold=MIN_TRUST):
+def discover(s, skill, scope, excluded=(), min_trust_threshold=MIN_TRUST, *, solicit=None):
     trace = []
-    history = [(r.worker, r.verified) for r, w in records(s) if w]
-    for row in s.rows():
-        a = card(s, row["id"])
+    with s.lock:
+        history = [(r.worker, r.verified) for r, w in records(s) if w]
+        candidates = [(row, card(s, row["id"])) for row in s.rows()]
+    for row, a in candidates:
         tags = {c.tag for c in a.capabilities}
         match = 1 if skill in tags else 0.8 if tags & SYNONYMS.get(skill, set()) else 0
         allowed = scope in a.allowed_permissions
@@ -33,8 +34,14 @@ def discover(s, skill, scope, excluded=(), min_trust_threshold=MIN_TRUST):
             ]
             if test
         ]
+        proposal = None
+        if solicit and not reasons:
+            proposal = solicit(a, sum(outcomes), len(outcomes))
+            if not proposal:
+                reasons.append("no valid signed bid")
         trace.append(
             dict(
+                proposal=proposal,
                 name=a.name,
                 id=a.agent_id,
                 capability=capability,
