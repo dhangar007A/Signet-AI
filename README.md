@@ -1,27 +1,62 @@
-# AgentMesh
+# Signet AI · AgentMesh
 
-A teacher supplies local passages. Three signed workers turn them into a study packet and five checkable questions. Try the [offline walkthrough](DEMO.html) or run the live system. See the [design, measured results and AI log](DESIGN_AND_AI_LOG.md).
+**A quiz that carries its own proof.** A teacher supplies a few local passages. Three agents discover partners, produce a five-question quiz and sign their work. Change one answer afterward and the verifier identifies the affected delivery, even on another machine without the original database.
 
-## Start
+[90-second demo guide](INTERVIEW.md) · [Design, attack results & AI log](DESIGN_AND_AI_LOG.md) · [Recorded offline walkthrough](DEMO.html)
 
-Use Python 3.11+ with pip and Node 22 LTS with npm. From this directory, preferably in an activated virtual environment, run
+## Run it
+
+Python 3.11+ with pip and Node 22 LTS with npm. Use a virtual environment if available.
 
 ```sh
+git clone https://github.com/dhangar007A/Signet-AI.git
+cd Signet-AI
 python run.py
 ```
 
-Open **http://127.0.0.1:8000**. The first setup installs dependencies from package registries and builds React. No API key or cloud account is required. Once installed, run offline with `python -m uvicorn backend.main:app`. For frontend development run `npm run dev` in frontend alongside the API. Use a single server worker.
+Open **[the dashboard](http://127.0.0.1:8000)** or [API docs](http://127.0.0.1:8000/docs). Setup installs packages and builds the frontend. Once installed, `python -m uvicorn backend.main:app` starts the built app offline. No account, API key or remote model required. For a zero-install preview, download the repository and open `DEMO.html` locally. Use the arrow keys to step through four recorded runs.
 
-## Judge's route
+## Try to break it
 
-1. Click **Run 3-agent task**. Expand Discovery to compare every candidate. Inspect the signed lease, source packet, submission, bilateral receipt, trust deltas and verified questions. Each live stage waits two seconds to leave time for intervention.
-2. Click **Bad work**. Compare the two builder selections and the score at rejection. Then try **Impersonation** and **Fake reviews**. Inspect simulation details for alerts and the complete nested hash chain. Each attack uses a fresh in-memory registry. The main audit log records its full report.
-3. Start another task, switch to **Agents**, and pause the current worker. Submission fails. Resume and rerun. The red kill control permanently revokes that identity. Select the agent name for the full signed card. **Audit trail → Verify chain** checks every link.
-4. The local database is mesh.db. To start a separate network, set MESH_DB to another filename before startup. Never distribute a database, which contains generated test signing keys.
+1. **Edit brief → Load graph theory → Use this brief → Run 3-agent task**. Inspect **Why these workers?** for the weighted breakdown. Answer a question and check its source.
+2. **Verify original → Change one answer**. The second operation modifies a temporary copy. **Save proof** exports the original JSON.
+3. **Attack lab** runs each scenario against an isolated SQLite network. All scenarios use real signatures and the same verification or reputation functions as normal work. Each full simulation trace is committed to the main audit chain.
+4. **Pause** during a live stage to cancel the outstanding lease. Resume from Agents. Pause QuizBuilderAgent before another run to see ReviewDeckAgent win on its own. **Kill is permanent** for that local identity. Start a separate registry by setting MESH_DB to a different filename before startup.
 
-## CLI and tests
+| Attack | Measured outcome |
+|---|---|
+| Impersonation | Two forged messages rejected, then a captured signed bid blocked by its reused nonce. Victim unchanged at 0.200000. |
+| Fake reviews | Five unearned reviews blocked. Four self-dealing receipts discounted. Six cross-owner edges stranded without a path from any anchor. ShadyAgent stayed at zero. |
+| Bad work | LazySaboteur won discovery, dropped from 0.161616 to 0.080808 on rejection and was quarantined. QuizBuilderAgent won rediscovery. The retry produced a verified quiz. |
 
-For terminal-only use, install with `python -m pip install -r requirements.txt`. CLI runs use fresh fixtures.
+## Architecture
+
+```mermaid
+flowchart LR
+    H[Teacher] -->|brief| O[Coordinator]
+    O --> D[Rank active agents]
+    T[Seeded EigenTrust] --> D
+    D --> L[Signed lease]
+    L --> S[Scout]
+    S -->|cited facts| B[Selected builder]
+    B -->|five questions| V[Verifier]
+    V -->|failed receipt and exclusion| D
+    V -->|accepted deliveries| P[Portable proof]
+    P -->|public verification| H
+    R[Bilateral receipts] --> T
+    V --> R
+    H -->|pause or revoke| L
+```
+
+- [Discovery](backend/core/discovery.py) combines 45% capability and permission fit, 40% seeded trust and 15% smoothed reliability. Every stage performs a fresh selection. Two builders compete for one role. The alternate uses a related skill and works backward through the passages.
+- [Delegation](backend/core/orchestrator.py) checks a signed bid and a job-specific [lease](backend/core/leases.py) before compute and again at commit. No database transaction spans worker computation. The dashboard watches progress through a cursor every 450 ms.
+- [Trust](backend/core/trust.py) verifies both receipt signatures, requester, worker, outcome and single use. It clips successes minus three times failures at zero, normalizes rows and falls back to the seed vector for empty rows. Iteration uses 20% restart and L1 tolerance 1e-6.
+- [Proof](backend/core/proof.py) binds the supplied brief, the three successful outputs and their receipts. The verifier checks the pinned coordinator DID, worker identities, seven signatures, artifact hashes, exact source extraction and quiz semantics. A failed attempt stays in the audit trail.
+- [Audit](backend/core/audit.py) links events by SHA-256 with SQLite triggers against edits and deletions. Save the head independently to detect privileged rewrites or tail truncation.
+
+## Terminal and offline checks
+
+For terminal-only use, install with `python -m pip install -r requirements.txt`. All CLI runs use disposable local registries.
 
 ```sh
 python scripts/run_attacks.py
@@ -30,36 +65,39 @@ python scripts/run_attacks.py --attack impersonation
 python scripts/run_attacks.py --attack fake_reviews
 python scripts/run_attacks.py --attack bad_work
 python scripts/run_attacks.py --attack all --json
+python scripts/run_attacks.py --export signet-quiz.json
+python scripts/verify.py signet-quiz.json --issuer "TRUSTED_COORDINATOR_DID"
 python scripts/export_demo.py
 python -m pytest -q
 ```
 
-The first command runs teamwork. The demo adds all attacks. Append `--json` for full traces. Open DEMO.html locally and use arrow keys for a recorded four-step walkthrough. With the production server running, `node frontend/smoke.mjs` tests compiled React controls against the live local API, adding a task and three reports.
+Replace the placeholder with the DID printed at export or read directly from the trusted Orchestrator card in Agents. Never trust an issuer solely because it appears inside the file being checked. A valid proof exits 0. A failed verification exits 1. For a dashboard proof use the DID from that dashboard, since CLI identities are ephemeral.
 
-## API
+For development start the API and run `npm run dev` in frontend. With a fresh production server running, `node frontend/smoke.mjs` exercises the compiled dashboard through jsdom and adds a task and reports to the local registry. The [CI workflow](.github/workflows/checks.yml) uses an in-memory test server.
 
-Interactive docs at http://127.0.0.1:8000/docs. Use synthetic inputs only.
+## HTTP interface
 
-| Method and path | Result |
-|---|---|
-| GET /api/state?after=0 | Signed cards, score histories, running flag and audit entries after a cursor |
-| POST /api/tasks | No body for the local corpus, or a brief below. Returns packet, quiz and verdict. Concurrent or interrupted jobs return 409. |
-| POST /api/agents/{did}/{action} | pause, resume, release (unquarantine), kill (irreversible) |
-| POST /api/attacks/{name} | impersonation, fake_reviews or bad_work |
-| GET /api/audit/verify | Count and head digest, or first invalid row |
+| Method | Route | Behavior |
+|---|---|---|
+| GET | /api/state?after=0 | Cards, histories and events after the given cursor |
+| GET | /api/brief | Example local reference passages |
+| POST | /api/tasks | Default or custom brief. Concurrent or interrupted jobs return 409. |
+| GET | /api/tasks/latest | Last completed proof or null |
+| POST | /api/proofs/verify | Check a proof against this registry’s coordinator |
+| POST | /api/agents/{did}/{action} | pause, resume, release from quarantine, kill |
+| POST | /api/attacks/{name} | impersonation, fake_reviews, bad_work |
+| GET | /api/audit/verify | Count and head hash or the first invalid row |
 
-Each passage uses a unique ID and a unique concept and definition separated by a vertical bar. Supply 5–30 passages.
+A custom brief includes a topic and 5–30 passages. IDs, terms and definitions must be unique.
 
 ```json
-{"topic":"Graph basics","passages":{"a":"Vertex | A node of a graph","b":"Edge | A connection between vertices","c":"Loop | An edge from a vertex to itself","d":"Degree | Number of incident edge ends","e":"Triangle | A cycle of length three"}}
+{"topic":"Graphs","passages":{"a":"Vertex | A node of a graph","b":"Edge | A connection between vertices","c":"Loop | An edge from a vertex to itself","d":"Degree | Number of incident edge ends","e":"Triangle | A cycle of length three"}}
 ```
 
-## Engineering notes
+## Scope and assumptions
 
-- Edit ranking weights and the explicit synonym map in backend/core/discovery.py. Reliability is (verified successes + 1)/(reviewed tasks + 2) excluding self-deals. The three specialists and the coordinator are operator-approved anchors. Other identities begin at zero. The lab grants a newcomer historical receipts before its first scoring round.
-- backend/core/trust.py clips successes minus three times failures at zero, normalizes rows and uses seed fallback. Iteration starts at the seed vector with 20% restart and L1 tolerance 1e-6. Trust sums to one. The 0.15 cutoff is for this small fixture. Human release leaves strikes and score intact.
-- backend/core/leases.py checks a signed envelope, live status, grant, job, step, exact action scope and expiry. The job releases the SQLite lock during computation. Pause and kill prevent the result committing, without terminating Python threads.
-- Card signatures cover sorted compact UTF-8 JSON excluding signature. This subset does not implement all RFC 8785 number rules. Replay nonces persist across restarts. Identity, registration, signing, reviews and settlement stay inside the process. The local operator API has no login. Keep it on loopback.
-- The verifier uses deterministic rules at builder submission and repeats the audit under a separate verification lease. The attack harness knows which simulated key forged a message. An arbitrary invalid signature alone cannot identify its sender.
-- Optional .env settings LLM_PROVIDER=local and LLM_API_KEY enable a private loopback adapter. POST http://127.0.0.1:8080/order receives a facts array and bearer token and may return an order array containing a permutation of zero-based indices. Errors fall back to corpus order. Only question selection changes. No external model service is contacted.
-- The attack fixtures model synthetic completed jobs and prior history via the internal receipt issuer. Their identities cannot affect the main registry. Audit chaining detects changed rows, but cannot prove completeness against a privileged rewrite or tail truncation without an independent saved head.
+Use synthetic inputs, one server worker and loopback only. The operator API has no login. All agents are local Python participants. Private keys are generated on first startup and stored in the ignored SQLite file. Keep the database and .env private. Registration, signing and settlement are internal calls. Card signing uses sorted compact UTF-8 JSON with a constrained data model. It implements a subset of RFC 8785.
+
+The coordinator and four specialists are operator-approved seeds. New agents have no incoming trust by default. The attack harness injects past signed jobs before the first scoring round. The absolute 0.15 cutoff suits this tiny graph. Quarantine release preserves strikes and reputation. A revoked agent remains excluded.
+
+Optional local integration uses `LLM_PROVIDER=local` plus `LLM_API_KEY` in .env. Only then does the builder POST facts to http://127.0.0.1:8080/order with a bearer token. It accepts a permutation of zero-based indices in the order field. On failure it restores corpus order. Generation and verification remain deterministic by default.

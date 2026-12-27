@@ -7,3 +7,6 @@ node_modules/
 dist/
 *.pyc
 pytest-cache-files-*/
+signet-*.json
+*.db-*
+*.log

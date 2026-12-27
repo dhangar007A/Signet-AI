@@ -1,17 +1,17 @@
-# AgentMesh · Problem 2
+# Signet AI · AgentMesh | Problem 2
 
-**Question.** Can a teacher trace every answer in a generated quiz to a known source, even if a contractor lies about finishing?
+**Can a teacher establish who made a quiz and which delivery changed?** The teacher supplies synthetic passages. Scout extracts concepts with quote IDs. A selected builder creates five cited questions. AuditVerifier checks schema, source text, answers, explanations, duplicates and the packet digest. Everything runs locally.
 
-**Design.** One local coordinator ranks three specialist roles. It weights skill and permission fit at 45%, seeded EigenTrust at 40% and smoothed completion at 15%. Scout extracts exact source pairs. QuizBuilder creates five multiple-choice questions. AuditVerifier checks schema, evidence, answer semantics, duplicates and the SHA-256 fact digest. Both parties sign a receipt. Only the requester can use it once, and the verified outcome fixes its rating.
+**Selection and trust.** The coordinator ranks workers by skill and permission fit (45%), seeded EigenTrust (40%) and smoothed completion rate (15%). Two real builders compete. Pausing the primary changes both the winner and which facts appear. Each outcome creates a bilateral Ed25519 receipt. Only the requester may review it, once. A verified failure costs three successes on that edge.
 
-**Bonus.** Temporary access badges inspired the leases. An Ed25519 signature identifies the worker. A separate 120-second grant limits what it can do for this specific job. Pause cancels outstanding grants. Resume cannot restore an old grant. A second check before committing the artifact closes the gap between starting work and submitting it.
+**Two ideas beyond the brief.** Temporary visitor badges inspired the two-minute leases. Pause cancels authority immediately. A second lease check protects the commit even if computation already started. A teacher forwarding a worksheet inspired the portable proof. Three signed receipts plus one coordinator signature let another machine validate all seven signatures, the cited sources and the answer key using a separately trusted coordinator DID.
 
-| Test | Observed response | Reputation |
+| Attack | What happened | Reputation |
 |---|---|---|
-| Forged bid, forged submission, replay | Two invalid signatures, then nonce rejection. The harness identifies the spoofer. | Scout stayed at 0.250000. Shadow stayed at zero and was quarantined. |
-| Five invented endorsements, ten reciprocal receipts | Five blocked, four discounted by owner, six disconnected from every seed. | Shady stayed at zero and was quarantined. |
-| Malformed quiz claiming completion | Citation and schema checks failed. The requester edge fell from two to zero. QuizBuilder won the retry and the final audit passed. | Lazy started at 0.214286, fell from 0.166667 to 0.071429 on rejection, finished quarantined at 0.087156. |
+| Impersonation | Both forgeries failed signature checks. Replaying a valid bid reused a nonce. The harness identifies the test signer. | Scout stayed at 0.200000. Shadow stayed at zero and was quarantined. |
+| Fake reviews | Five missing receipts blocked. Four self-deals had zero weight. The other six edges had no path from a seed. | Shady stayed at zero and was quarantined. |
+| Bad work | Schema, count, checksum and citation checks failed. Two prior requester wins minus three clipped to zero. The backup completed the task. | Lazy started at 0.202020. On rejection it fell from 0.161616 to 0.080808 and was quarantined. |
 
-**Limits.** This is a single-process simulation with generated keys held locally. A compromised host could rewrite history. Real deployments need external checkpoints, independent key custody, authenticated operators and verified owners. Fixed trust thresholds suit this tiny graph. We left out remote execution and free-form grading to keep outcomes reproducible.
+**Limits.** One process simulates independent signers. A compromised host can access local keys and rewrite history. Production needs separate key custody, authenticated controls, reliable ownership checks and external audit checkpoints. A fixed trust floor fits only a small network. The verifier checks fidelity to supplied text. Free-form grading and remote execution were omitted for reproducibility.
 
-**AI log.** Codex (OpenAI) generated the implementation, tests and demo from the supplied architecture and brief. Its first sabotage fixture left the quarantined worker at 0.174312 after the backup earned reviews, obscuring the threshold crossing. The revised fixture distributes earlier verifier work across two workers and reports the immediate drop separately. A redundant second Scout run was replaced with a direct comparison to the source passages. Browser access failed, so the compiled UI was exercised through jsdom against the local API.
+**AI log.** OpenAI Codex translated the supplied design and competition brief into code, tests and a recorded walkthrough. Its original coordinator recognized a saboteur by name, and the normal demo had no competing builder. The revised runner binds implementations to registered identities, isolates fault injection in the lab and logs both rankings. An earlier fixture obscured the immediate trust drop, so the report now separates initial, rejection and final scores. The compiled UI was tested with jsdom against FastAPI after browser access failed.

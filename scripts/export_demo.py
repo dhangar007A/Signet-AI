@@ -30,7 +30,7 @@ quiz = "".join(
 )
 pages = [f"""<small>01 / 04 &nbsp; TEAMWORK</small><h1>Five questions, verified</h1>
 <p>Three workers selected by skill (45%), trust (40%) and reliability (15%). Each received a separate 120-second lease.</p>
-<ol>{steps}</ol><b>✓ Contract passed · {len(trace)} chained events</b><details open><summary>Study quiz</summary>{quiz}</details>
+<ol>{steps}</ol><b>✓ {trace[-1]["data"]["proof"]["signatures"]} signatures verified · {len(trace)} chained events</b><details open><summary>Study quiz</summary>{quiz}</details>
 {evidence(dict(result=result,trace=trace))}"""]
 for n, name in enumerate(SCENARIOS, 2):
     r = run(name)
@@ -48,14 +48,14 @@ for n, name in enumerate(SCENARIOS, 2):
     <h2>{r["before"]["trust"]:.6f} {r["before"]["status"]} → {r["after"]["trust"]:.6f} {r["after"]["status"]}</h2>
     <p>{r["response"]}</p><b>{notes}</b>{evidence(r)}""")
 html = """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>AgentMesh | Recorded demo</title>
+<title>Signet AI · AgentMesh | Recorded demo</title>
 <style>body{margin:5vh auto;width:min(90%,810px);background:#101c30;color:white;font:18px/1.6 system-ui}
 section{background:white;color:#1b2943;border-radius:18px;padding:5%;margin:20px auto;overflow-wrap:anywhere}
 h1{line-height:1.15;font-size:clamp(26px,5vw,44px);margin:12px 0}small,b{color:#087763}small{font-weight:bold;letter-spacing:2px}
 pre{font:13px monospace;white-space:pre-wrap;max-height:42vh;overflow:auto}code{color:#af3458;font-size:15px}
 details{margin-top:20px;border-top:1px solid #dce2ec;padding-top:12px}summary{cursor:pointer;color:#5044cb}
 button{font:inherit;border:none;border-radius:8px;padding:8px 16px;background:#6456ff;color:white;cursor:pointer}nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center}strong{margin-right:auto}</style>
-<nav><strong>AgentMesh · Recorded demo</strong><button onclick="show(-1)">← Back</button><button onclick="show(1)">Next →</button></nav>"""
+<nav><strong>Signet AI · Recorded demo</strong><button onclick="show(-1)">← Back</button><button onclick="show(1)">Next →</button></nav>"""
 html += "".join("<section>" + page + "</section>" for page in pages)
 html += """<script>let i=0;function show(d){i=(i+d+4)%4;document.querySelectorAll('section').forEach((s,j)=>s.hidden=j!==i);window.scrollTo(0,0)}show(0);document.onkeydown=e=>{if(e.key==='ArrowRight')show(1);if(e.key==='ArrowLeft')show(-1)}</script></html>"""
 Path(__file__).resolve().parents[1].joinpath("DEMO.html").write_text(
