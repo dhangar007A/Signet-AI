@@ -1,26 +1,131 @@
-.mesh{background:radial-gradient(#dce2ef .85px,transparent .9px) 0 0/16px 16px,#fafbff;border-block:1px solid #e6ebf4}
-.mesh>svg,.ring svg{width:100%;display:block}
-.vertex{cursor:pointer;outline:none}
-.vertex text{font:600 14px 'Segoe UI',sans-serif;fill:#192943;text-anchor:middle}
-.vertex .number{font:12px monospace;fill:#586980}
-.disc{fill:#eeeaff;stroke:white;stroke-width:3}
-.halo{fill:white;stroke:#d4dbe9}
-.vertex:hover .halo,.vertex:focus-visible .halo,.vertex[aria-pressed=true] .halo,.transmitting .halo{stroke:#7665ea;stroke-width:3}
-.disc.hub{fill:#182943}
-.health{fill:#079f82}
-.isolated .health{fill:#e64264}
-.isolated .disc{fill:#fee9ee}
-.isolated .number{fill:#b72a47}
-.standby{stroke:#bec9db;stroke-dasharray:4 5}
-.sent{stroke:#0aa47c}
-.transmit{stroke:#674ae7;stroke-dasharray:8 6;animation:flow .65s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-28}}
-@media(prefers-reduced-motion:reduce){.transmit{animation:none}}
-.key{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:12px;color:#51637d;padding:0 12px 13px}
-.key span:before{content:'';display:inline-block;vertical-align:middle;width:15px;border-top:2px dashed #adbcd0;margin-right:5px}
-.key span:nth-child(2):before{border-color:#674ae7}
-.key span:nth-child(3):before{border-top:2px solid #0aa47c}
-.key span:last-child:before{display:none}
-.identity{padding:14px 22px;overflow-wrap:anywhere;background:white}
-.ring{text-align:center;font:12px 'Segoe UI',sans-serif;max-width:365px;margin:auto;fill:#34425b}
-@media(max-width:540px){.vertex text{font-size:18px}.vertex .number{font-size:16px}.key{gap:8px;font-size:11px}}
+.mesh {
+  background:
+    radial-gradient(#dce2ef 0.85px, transparent 0.9px) 0 0/16px 16px,
+    #fafbff;
+  border-block: 1px solid #e6ebf4;
+}
+.mesh > svg,
+.ring svg {
+  width: 100%;
+  display: block;
+}
+.vertex {
+  cursor: pointer;
+  outline: none;
+}
+.vertex text {
+  font:
+    600 14px "Segoe UI",
+    sans-serif;
+  fill: #192943;
+  text-anchor: middle;
+}
+.vertex .number {
+  font: 12px monospace;
+  fill: #586980;
+}
+.disc {
+  fill: #eeeaff;
+  stroke: white;
+  stroke-width: 3;
+}
+.halo {
+  fill: white;
+  stroke: #d4dbe9;
+}
+.vertex:hover .halo,
+.vertex:focus-visible .halo,
+.vertex[aria-pressed="true"] .halo,
+.transmitting .halo {
+  stroke: #7665ea;
+  stroke-width: 3;
+}
+.disc.hub {
+  fill: #182943;
+}
+.health {
+  fill: #079f82;
+}
+.isolated .health {
+  fill: #e64264;
+}
+.isolated .disc {
+  fill: #fee9ee;
+}
+.isolated .number {
+  fill: #b72a47;
+}
+.standby {
+  stroke: #bec9db;
+  stroke-dasharray: 4 5;
+}
+.sent {
+  stroke: #0aa47c;
+}
+.transmit {
+  stroke: #674ae7;
+  stroke-dasharray: 8 6;
+  animation: flow 0.65s linear infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .transmit {
+    animation: none;
+  }
+}
+.key {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #51637d;
+  padding: 0 12px 13px;
+}
+.key span:before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 15px;
+  border-top: 2px dashed #adbcd0;
+  margin-right: 5px;
+}
+.key span:nth-child(2):before {
+  border-color: #674ae7;
+}
+.key span:nth-child(3):before {
+  border-top: 2px solid #0aa47c;
+}
+.key span:last-child:before {
+  display: none;
+}
+.identity {
+  padding: 14px 22px;
+  overflow-wrap: anywhere;
+  background: white;
+}
+.ring {
+  text-align: center;
+  font:
+    12px "Segoe UI",
+    sans-serif;
+  max-width: 365px;
+  margin: auto;
+  fill: #34425b;
+}
+@media (max-width: 540px) {
+  .vertex text {
+    font-size: 18px;
+  }
+  .vertex .number {
+    font-size: 16px;
+  }
+  .key {
+    gap: 8px;
+    font-size: 11px;
+  }
+}

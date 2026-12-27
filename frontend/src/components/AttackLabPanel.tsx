@@ -8,9 +8,9 @@ import {
 import { Log, Details } from "./AuditLogViewer";
 import { Ranking } from "./TaskRunnerPanel";
 import { Entry } from "../api";
-import {Ring} from "./NetworkMap"
-import TrustTimeline from "./TrustTimeline"
-import {useLab,bonus,Comparison} from "./LabControls"
+import { Ring } from "./NetworkMap";
+import TrustTimeline from "./TrustTimeline";
+import { useLab, bonus, Comparison } from "./LabControls";
 const attacks = [
   ["impersonation", "Impersonation", "Forged signatures & replay"],
   ["fake_reviews", "Fake reviews", "Sybil ring & self-dealing"],
@@ -22,22 +22,22 @@ export default function AttackLabPanel({
   report,
   expanded,
 }: {
-  run: (path: string,options?:unknown) => void;
-  expanded:boolean;
+  run: (path: string, options?: unknown) => void;
+  expanded: boolean;
   busy: boolean;
   report: any;
 }) {
-  const {controls,options}=useLab()
+  const { controls, options } = useLab();
   return (
-    <section className={expanded?"lab fullLab":"lab"}>
+    <section className={expanded ? "lab fullLab" : "lab"}>
       <header>
         <h2>
           <FlaskConical />
           Attack lab
         </h2>
-        <span className="sandbox">Sandbox</span>
+        <span className="sandbox">{busy ? "Working…" : "Sandbox"}</span>
       </header>
-      {expanded&&controls}
+      {expanded && controls}
       <div className="cards">
         {attacks.map(([id, title, caption], i) => {
           const Icon = [Fingerprint, Users, FileWarning][i];
@@ -45,7 +45,9 @@ export default function AttackLabPanel({
             <button
               key={id}
               disabled={busy}
-              onClick={() => run("attacks/" + id,expanded?options:undefined)}
+              onClick={() =>
+                run("attacks/" + id, expanded ? options : undefined)
+              }
             >
               <span className={"attackIcon a" + i}>
                 <Icon />
@@ -58,33 +60,52 @@ export default function AttackLabPanel({
             </button>
           );
         })}
-        {expanded&&bonus.map(([id,title,caption,Icon])=><button key={id} disabled={busy} onClick={()=>run("attacks/"+id,options)}>
-        <span className="attackIcon c1"><Icon/></span><div><b>{title}</b><p>{caption}</p></div><ChevronRight size={17}/></button>)}
+        {expanded &&
+          bonus.map(([id, title, caption, Icon]) => (
+            <button
+              key={id}
+              disabled={busy}
+              onClick={() => run("attacks/" + id, options)}
+            >
+              <span className="attackIcon c1">
+                <Icon />
+              </span>
+              <div>
+                <b>{title}</b>
+                <p>{caption}</p>
+              </div>
+              <ChevronRight size={17} />
+            </button>
+          ))}
       </div>
       {report && (
         <div className="report">
           <h3>
-            {report.before?.name||report.name.replaceAll("_"," ")}
-            <span className="pill quarantined">{report.after?.status||"Contained"}</span>
+            {report.before?.name || report.name.replaceAll("_", " ")}
+            <span className="pill quarantined">
+              {report.after?.status || "Contained"}
+            </span>
           </h3>
           <p>{report.attempt}</p>
-          {report.name==="fake_reviews"&&<Ring events={report.trace}/>}
+          {report.name === "fake_reviews" && <Ring events={report.trace} />}
           <p>
             {report.response} {report.proof}
           </p>
           {Array.from(new Set<string>(report.codes)).map((code) => (
             <code key={code}>{code}</code>
           ))}
-          <Comparison report={report}/>
-          {report.before&&<div className="comparison">
-            {["before", "after"].map((k) => (
-              <div key={k}>
-                {k}
-                <b>{report[k].trust.toFixed(6)}</b>
-                {report[k].status}
-              </div>
-            ))}
-          </div>}
+          <Comparison report={report} />
+          {report.before && (
+            <div className="comparison">
+              {["before", "after"].map((k) => (
+                <div key={k}>
+                  {k}
+                  <b>{report[k].trust.toFixed(6)}</b>
+                  {report[k].status}
+                </div>
+              ))}
+            </div>
+          )}
           {report.victim_after && (
             <p>ScoutAgent stayed at {report.victim_after.trust.toFixed(6)}.</p>
           )}
@@ -127,7 +148,9 @@ export default function AttackLabPanel({
           ).map((reason) => (
             <p key={reason}>Alert · {reason}</p>
           ))}
-          {report.slash&&<TrustTimeline events={report.trace} name={report.before.name}/>}
+          {report.slash && (
+            <TrustTimeline events={report.trace} name={report.before.name} />
+          )}
           <details>
             <summary>Inspect simulation</summary>
             <Log events={report.trace} />

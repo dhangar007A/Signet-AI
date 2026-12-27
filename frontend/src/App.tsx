@@ -8,6 +8,7 @@ import {
   FlaskConical,
   ScrollText,
   Play,
+  Presentation,
 } from "lucide-react";
 import AgentTable from "./components/AgentTable";
 import TaskRunnerPanel from "./components/TaskRunnerPanel";
@@ -16,8 +17,9 @@ import AttackLabPanel from "./components/AttackLabPanel";
 import { api, State, Brief, Packet } from "./api";
 import PacketViewer from "./components/PacketViewer";
 import BriefEditor from "./components/BriefEditor";
+import JudgeMode from "./components/JudgeMode";
 import "./style.css";
-const tabs = ["Overview", "Agents", "Attack lab", "Audit trail"];
+const tabs = ["Overview", "Agents", "Attack lab", "Audit trail", "Judge Mode"];
 function App() {
   const [tab, setTab] = useState(0),
     [state, set] = useState<State>({ agents: [], events: [], running: false });
@@ -65,7 +67,7 @@ function App() {
       clearTimeout(timer);
     };
   }, []);
-  async function run(path: string,options?:unknown) {
+  async function run(path: string, options?: unknown) {
     const job = !path.startsWith("agents/");
     if (job) working(true);
     error("");
@@ -97,7 +99,13 @@ function App() {
           </strong>
           <div className="tabs">
             {tabs.map((t, i) => {
-              const Icon = [LayoutGrid, Bot, FlaskConical, ScrollText][i];
+              const Icon = [
+                LayoutGrid,
+                Bot,
+                FlaskConical,
+                ScrollText,
+                Presentation,
+              ][i];
               return (
                 <button
                   className={tab === i ? "selected" : ""}
@@ -123,6 +131,7 @@ function App() {
                   "Registered agents",
                   "Attack lab",
                   "Event history",
+                  "Judge Mode",
                 ][tab]
               }
             </h1>
@@ -133,6 +142,7 @@ function App() {
                   "Select an agent to inspect its signed card and score history.",
                   "Each simulation runs in a fresh, isolated network.",
                   "Inspect signed actions and verify the SHA-256 chain.",
+                  "Run the network from registration checks to independent verification.",
                 ][tab]
               }
             </p>
@@ -163,14 +173,28 @@ function App() {
                 pause={(id) => run("agents/" + id + "/pause")}
               />
             )}
-            <AttackLabPanel run={run} busy={locked} report={report} expanded={tab===2} />
+            <AttackLabPanel
+              run={run}
+              busy={locked}
+              report={report}
+              expanded={tab === 2}
+            />
           </div>
         )}
         {!tab && result && !state.running && (
           <PacketViewer key={result.task_id} packet={result} />
         )}
-        {tab < 2 && <AgentTable agents={state.agents} change={run} events={state.events}/>}
+        {tab < 2 && (
+          <AgentTable
+            agents={state.agents}
+            change={run}
+            events={state.events}
+          />
+        )}
         {tab === 3 && <AuditLogViewer events={state.events} />}
+        <div hidden={tab !== 4}>
+          <JudgeMode state={state} busy={locked} lock={working} brief={brief} />
+        </div>
       </main>
     </>
   );

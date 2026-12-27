@@ -5,10 +5,22 @@ export function Details({ value }: { value: unknown }) {
   return <pre>{JSON.stringify(value, null, 2)}</pre>;
 }
 export function Log({ events }: { events: Entry[] }) {
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
   return (
     <div className="log">
       {events.map((e) => (
-        <details key={e.id}>
+        <details
+          key={e.id}
+          onToggle={(event) => {
+            const open = event.currentTarget.open;
+            setExpanded((prev) => {
+              const next = new Set(prev);
+              if (open) next.add(e.id);
+              else next.delete(e.id);
+              return next;
+            });
+          }}
+        >
           <summary>
             <ChevronRight size={15} />
             <time>{new Date(e.timestamp).toLocaleTimeString()}</time>
@@ -26,7 +38,7 @@ export function Log({ events }: { events: Entry[] }) {
               {c.rejected.join(", ") || "eligible"}
             </p>
           ))}
-          <Details value={e} />
+          {expanded.has(e.id) && <Details value={e} />}
         </details>
       ))}
     </div>

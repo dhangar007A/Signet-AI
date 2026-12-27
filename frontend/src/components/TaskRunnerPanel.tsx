@@ -1,6 +1,6 @@
 import NetworkMap from "./NetworkMap";
 import { Log } from "./AuditLogViewer";
-import { Entry,Agent } from "../api";
+import { Entry, Agent } from "../api";
 import { BookOpen, Layers, Clock3, Pause } from "lucide-react";
 
 type Candidate = {
@@ -10,7 +10,7 @@ type Candidate = {
   reliability: number;
   score: number;
   rejected: string[];
-  proposal?:{pid:number;confidence:number;attempts:number}
+  proposal?: { pid: number; confidence: number; attempts: number };
 };
 export function Ranking({ decision }: { decision: Entry }) {
   const rows: Candidate[] = decision.data.candidates;
@@ -24,7 +24,16 @@ export function Ranking({ decision }: { decision: Entry }) {
             key={c.name}
             className={c.name === decision.data.chosen ? "picked" : ""}
           >
-            <div><b>{c.name}</b>{c.proposal&&<code>Signed · PID {c.proposal.pid} · {(c.proposal.confidence*100).toFixed(0)}% reliability over {c.proposal.attempts} jobs</code>}</div>
+            <div>
+              <b>{c.name}</b>
+              {c.proposal && (
+                <code>
+                  Signed · PID {c.proposal.pid} ·{" "}
+                  {(c.proposal.confidence * 100).toFixed(0)}% reliability over{" "}
+                  {c.proposal.attempts} jobs
+                </code>
+              )}
+            </div>
             {c.rejected.length ? (
               <span>{c.rejected.join(" · ")}</span>
             ) : (
@@ -50,7 +59,7 @@ export default function TaskRunnerPanel({
   topic,
   pause,
 }: {
-  agents:Agent[];
+  agents: Agent[];
   events: Entry[];
   running: boolean;
   topic: string;
@@ -68,8 +77,11 @@ export default function TaskRunnerPanel({
           );
   const decisions = trace.filter((e) => e.kind === "Discovery");
   const complete = trace.some((e) => e.kind === "Task completed");
-  const recent = trace.findLast(e=>["Lease granted","Artifact","Failover","Task stopped"].includes(e.kind))
-  const active = running && recent?.kind==="Lease granted" ? recent : undefined;
+  const recent = trace.findLast((e) =>
+    ["Lease granted", "Artifact", "Failover", "Task stopped"].includes(e.kind),
+  );
+  const active =
+    running && recent?.kind === "Lease granted" ? recent : undefined;
   const ended = trace.findLast((e) => e.kind === "Task stopped");
   return (
     <section className="runner">
@@ -93,7 +105,11 @@ export default function TaskRunnerPanel({
                 : "Ready"}
         </span>
       </header>
-      <NetworkMap agents={agents} trace={trace} active={active?.data.lease.grantee_id}/>
+      <NetworkMap
+        agents={agents}
+        trace={trace}
+        active={active?.data.lease.grantee_id}
+      />
       <footer>
         <span>
           <Layers />

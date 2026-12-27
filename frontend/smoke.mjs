@@ -40,8 +40,20 @@ try {
   await click("Impersonation", "REPLAY_DETECTED");
   await click("Fake reviews", "MISSING_VALID_RECEIPT");
   await click("Bad work", "FABRICATED_CITATION");
+  await click("Attack lab", "Simulation settings");
+  await click("Scope escalation", "LEASE_DENIED");
+  await click("Agents", "Registered agents");
+  await click("ScoutAgent", "Trust history");
+  await click("Close", "Agent registry");
   await click("Audit trail", "Verify chain");
   await click("Verify chain", '"valid": true');
+  await click("Judge Mode", "Live walkthrough");
+  document.querySelector(".judge input").click();
+  await click("Start walkthrough", "Save report");
+  if (
+    !document.querySelector(".scene pre")?.textContent.includes('"valid": true')
+  )
+    throw Error("Missing checkpoint");
 } finally {
   window.close();
 }

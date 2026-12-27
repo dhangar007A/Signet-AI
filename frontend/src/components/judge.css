@@ -1,0 +1,91 @@
+.judge > header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.judge label {
+  color: #485875;
+  font-size: 14px;
+}
+.theater {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  border-top: 1px solid #e2e8f0;
+}
+.theater aside {
+  background: #132039;
+  padding: 14px;
+}
+.theater aside button {
+  width: 100%;
+  padding: 12px;
+  color: #e6eefa;
+  opacity: 1;
+  border-radius: 9px;
+  text-align: left;
+}
+.theater aside button:disabled {
+  cursor: default;
+}
+.theater aside button.focus {
+  background: #2a3f61;
+}
+.theater small {
+  display: block;
+  background: transparent;
+  color: #b8c8df;
+  padding: 0;
+  font-weight: 400;
+  text-transform: none;
+}
+.theater .positive {
+  color: #62dfb9;
+}
+.scene {
+  padding: clamp(16px, 3vw, 40px);
+  overflow-wrap: anywhere;
+}
+.scene h2 {
+  font-size: clamp(22px, 3vw, 32px);
+  letter-spacing: -0.8px;
+  margin: 10px 0;
+  line-height: 1.15;
+}
+.scene > p {
+  font-size: 16px;
+  margin: 12px 0 18px;
+}
+.scene .mesh {
+  border-radius: 14px;
+  border: 1px solid #dce2ef;
+}
+.scene blockquote {
+  margin-top: 16px;
+  border-left: 3px solid #6554df;
+  padding-left: 12px;
+}
+.scene .ranking {
+  padding: 10px 0;
+}
+.scene .ranking > div {
+  padding: 14px;
+}
+@media (max-width: 800px) {
+  .theater {
+    grid-template-columns: 1fr;
+  }
+  .theater aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 6px;
+  }
+  .theater small {
+    display: none;
+  }
+  .theater aside button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .tabs {
+    flex-wrap: wrap;
+  }
+}
