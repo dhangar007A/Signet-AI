@@ -4,10 +4,52 @@ import base64
 import json
 import subprocess
 import sys
+import os
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 
 from backend.config import ROOT
 from backend.models import SignedEnvelope
+
+
+def child_env(role=""):
+    allowed = {
+        "PATH",
+        "SYSTEMROOT",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "USERPROFILE",
+        "HOME",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "LANG",
+        "LC_ALL",
+        "PYTHONUSERBASE",
+    }
+    if role == "QuizBuilderAgent":
+        allowed.update({"LLM_API_KEY", "LLM_PROVIDER"})
+    return {
+        **{k: v for k, v in os.environ.items() if k.upper() in allowed},
+        "SIGNET_CHILD": "1",
+        "PYTHONUTF8": "1",
+    }
+
+
+def identity_request(directory, op, **data):
+    result = subprocess.run(
+        [sys.executable, "-m", "backend.agents.identity"],
+        cwd=ROOT,
+        input=json.dumps(dict(directory=directory, op=op, **data)),
+        text=True,
+        encoding="utf8",
+        capture_output=True,
+        timeout=12,
+        env=child_env(),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    if result.returncode:
+        raise ValueError("WORKER_KEY_UNAVAILABLE")
+    return result.stdout.strip()
 
 
 class WorkerFault(Exception):
@@ -19,6 +61,7 @@ class Worker:
         self.process = subprocess.Popen(
             [sys.executable, "-m", "backend.agents.worker"],
             cwd=ROOT,
+            env=child_env(role),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -29,7 +72,11 @@ class Worker:
         self.fault = fault
         self.write(
             dict(
-                key=base64.b64encode(secret).decode(),
+                key=(
+                    base64.b64encode(secret).decode()
+                    if isinstance(secret, bytes)
+                    else secret
+                ),
                 role=role,
                 fault=fault,
                 citations=citations,

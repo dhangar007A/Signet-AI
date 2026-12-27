@@ -1,6 +1,7 @@
 import time
 import base64
-from backend.models import AgentCard
+from backend.models import AgentCard, SignedEnvelope
+from .runtime import identity_request
 from backend.agents.base import BaseAgent
 from .crypto import did, verify, unsigned, authenticate, sign
 from .audit import log
@@ -17,7 +18,10 @@ def card(s, agent):
 
 
 def actor(s, agent):
-    return BaseAgent(s.get(agent)["secret"])
+    key = s.get(agent)["secret"]
+    if key is None:
+        raise ValueError("WORKER_OWNED_KEY")
+    return BaseAgent(key)
 
 
 def check(s, env, action, identity=None):
@@ -40,7 +44,8 @@ def register(s, agent, env, *, bootstrap=False):
     profile = AgentCard.model_validate(env.payload["card"])
     if (
         profile.agent_id != did(base64.b64decode(profile.public_key_b64))
-        or agent.id != profile.agent_id
+        or (agent is not None and agent.id != profile.agent_id)
+        or (agent is None and not bootstrap)
     ):
         raise ValueError("DID_MISMATCH")
     if profile.is_seed_anchor and not bootstrap:
@@ -50,14 +55,20 @@ def register(s, agent, env, *, bootstrap=False):
     s.sql(
         "INSERT INTO agents(id,name,card,secret,created) VALUES(?,?,?,?,?)",
         (
-            agent.id,
+            profile.agent_id,
             profile.name,
             profile.model_dump_json(),
-            agent.key.private_bytes_raw(),
+            agent.key.private_bytes_raw() if agent is not None else None,
             int(time.time()),
         ),
     )
-    log(s, "Registered", name=profile.name, did=agent.id, anchor=profile.is_seed_anchor)
+    log(
+        s,
+        "Registered",
+        name=profile.name,
+        did=profile.agent_id,
+        anchor=profile.is_seed_anchor,
+    )
     recent = [
         r["name"]
         for r in s.rows()
@@ -77,15 +88,22 @@ def enroll(
     anchor=False,
     description="Simulation participant",
 ):
-    agent = BaseAgent()
-    profile = agent.card(
+    fields = dict(
         name=name,
         owner_id=owner,
         description=description,
-        capabilities=list(skills),
+        capabilities=[item.model_dump() for item in skills],
         allowed_permissions=list(permissions),
         is_seed_anchor=anchor,
     )
+    if s.key_dir and anchor and name != "Orchestrator":
+        env = SignedEnvelope.model_validate_json(
+            identity_request(s.key_dir, "register", fields=fields)
+        )
+        register(s, None, env, bootstrap=True)
+        return env.agent_id
+    agent = BaseAgent()
+    profile = agent.card(**fields)
     register(
         s,
         agent,
@@ -116,7 +134,13 @@ def control(s, agent, action, reason="human"):
         "quarantine": "quarantined",
     }[action]
     profile.status = status
-    profile.signature = sign(actor(s, agent).key, unsigned(profile))
+    if s.get(agent)["secret"] is None:
+        profile.signature = identity_request(
+            s.key_dir, "status", card=profile.model_dump()
+        )
+        verify(profile.public_key_b64, unsigned(profile), profile.signature)
+    else:
+        profile.signature = sign(actor(s, agent).key, unsigned(profile))
     s.sql("UPDATE agents SET card=? WHERE id=?", (profile.model_dump_json(), agent))
     count = s.sql(
         "UPDATE leases SET revoked=1 WHERE (worker=? OR grantor=?) AND revoked=0",

@@ -3,6 +3,18 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container and verify a signed workflow
+        run: |
+          docker compose up --build -d
+          trap 'docker compose down' EXIT
+          curl -fsS --retry 20 --retry-connrefused http://127.0.0.1:8000/api/state >/dev/null
+          curl -fsS -X POST http://127.0.0.1:8000/api/tasks > /tmp/signet-proof.json
+          curl -fsS -H 'Content-Type: application/json' --data-binary @/tmp/signet-proof.json http://127.0.0.1:8000/api/proofs/verify | python -c 'import json,sys; assert json.load(sys.stdin)["valid"]'
   demo:
     runs-on: ubuntu-latest
     timeout-minutes: 8

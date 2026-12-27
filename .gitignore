@@ -1,4 +1,7 @@
 .venv/
+.local/
+*.keys/
+*.key
 .env
 *.db*
 __pycache__/

@@ -18,6 +18,7 @@ Start with a decision a teacher can check. “If a quiz arrives with the wrong a
 | Why two checks on a lease? | `backend/core/orchestrator.py` | `python -m pytest -q -k interrupt` holds a worker in flight. |
 | Where is the penalty? | `backend/core/trust.py`, inside recalc | Change −3 to −1 and predict the impact before rerunning the sabotage test. Revert after demonstrating. |
 | What if someone edits the quiz? | `backend/core/proof.py` | `python -m pytest -q -k 'tamper or offline'` |
-| What would you change at scale? | Seed selection, control authentication, key custody and pagination | A 0.15 threshold on normalized mass can admit at most six agents. Explain why a fixed floor is a demo policy. |
+| What would you change at scale? | Seed selection, control authentication, key custody and pagination | Normalized mass is finite. Show how the floor changes with approved seeds and discuss the limits of that heuristic. |
+| Can a signed answer be wrong? | Attack lab → signed wrong answer | Show the valid signature, then trace the verifier’s independent source check. |
 
 The portable proof checks historical deliveries and the deterministic quiz contract. It cannot establish that the source passages themselves are true or that a signer is still authorized today.

@@ -1,0 +1,14 @@
+services:
+  signet:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      SIGNET_OPERATOR_TOKEN: ${SIGNET_OPERATOR_TOKEN:-}
+    volumes:
+      - registry:/data
+    init: true
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  registry: {}

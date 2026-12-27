@@ -28,7 +28,7 @@ export default function NetworkMap({
   active?: string;
 }) {
   const [open, select] = useState("");
-  const [zoom,setZoom]=useState(100)
+  const [zoom, setZoom] = useState(100);
   const current = agents.find((a) => a.agent_id === open);
   const deliveries = trace
     .filter((e) => e.kind === "Bilateral receipt")
@@ -38,95 +38,127 @@ export default function NetworkMap({
   const nodes = agents.slice(0, positions.length);
   return (
     <div className="mesh">
-      <div className="zoomBtns"><button aria-label="Zoom out" disabled={zoom<=100} onClick={()=>setZoom(zoom-25)}>−</button><button aria-label="Reset zoom" onClick={()=>setZoom(100)}>{zoom}%</button><button aria-label="Zoom in" disabled={zoom>=200} onClick={()=>setZoom(zoom+25)}>+</button></div>
+      <div className="zoomBtns">
+        <button
+          aria-label="Zoom out"
+          disabled={zoom <= 100}
+          onClick={() => setZoom(zoom - 25)}
+        >
+          −
+        </button>
+        <button aria-label="Reset zoom" onClick={() => setZoom(100)}>
+          {zoom}%
+        </button>
+        <button
+          aria-label="Zoom in"
+          disabled={zoom >= 200}
+          onClick={() => setZoom(zoom + 25)}
+        >
+          +
+        </button>
+      </div>
       <div className="meshCanvas">
-      <svg style={{width:zoom+'%'}} viewBox="0 0 670 268" role="group" aria-label="Live agent network">
-        {nodes.slice(1).map((agent, i) => {
-          const [x, y] = positions[i + 1];
-          const startX = x < 335 ? 305 : 365;
-          const d =
-            "M" +
-            startX +
-            " 104 C " +
-            (x < 335 ? 220 : 450) +
-            " 104 " +
-            (x < 335 ? 220 : 450) +
-            " " +
-            y +
-            " " +
-            x +
-            " " +
-            y;
-          const live = active === agent.agent_id;
-          return (
-            <path
-              key={agent.agent_id}
-              d={d}
-              fill="none"
-              strokeWidth={1 + agent.trust * 9}
-              className={
-                live
-                  ? "transmit"
-                  : received(agent.agent_id)
-                    ? "sent"
-                    : "standby"
-              }
-            />
-          );
-        })}
-        {nodes.map((agent, i) => {
-          const [x, y] = positions[i],
-            Icon = icons[i],
-            id = agent.agent_id;
-          const toggle = () => select(open === id ? "" : id);
-          return (
-            <g
-              key={id}
-              className={
-                "vertex " +
-                (agent.status === "active" ? "healthy" : "isolated") +
-                (active === id ? " transmitting" : "")
-              }
-              transform={"translate(" + x + "," + y + ")"}
-              tabIndex={0}
-              role="button"
-              aria-label={"Inspect " + agent.name}
-              aria-pressed={open === id}
-              onClick={toggle}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  toggle();
+        <svg
+          style={{ width: zoom + "%" }}
+          viewBox="0 0 670 268"
+          role="group"
+          aria-label="Live agent network"
+        >
+          {nodes.slice(1).map((agent, i) => {
+            const [x, y] = positions[i + 1];
+            const startX = x < 335 ? 305 : 365;
+            const d =
+              "M" +
+              startX +
+              " 104 C " +
+              (x < 335 ? 220 : 450) +
+              " 104 " +
+              (x < 335 ? 220 : 450) +
+              " " +
+              y +
+              " " +
+              x +
+              " " +
+              y;
+            const live = active === agent.agent_id;
+            return (
+              <path
+                key={agent.agent_id}
+                d={d}
+                fill="none"
+                strokeWidth={1 + agent.trust * 9}
+                className={
+                  live
+                    ? "transmit"
+                    : received(agent.agent_id)
+                      ? "sent"
+                      : "standby"
                 }
-              }}
-            >
-              <circle r={i ? 29 : 36} className="halo" />
-              <circle r={i ? 23 : 30} className={"disc " + (i ? "" : "hub")} />
-              <Icon x={-12} y={-12} size={24} color={i ? "#4338ca" : "white"} />
-              <circle
-                cx={i ? 18 : 22}
-                cy={i ? -17 : -21}
-                r="6"
-                stroke="white"
-                strokeWidth={2}
-                className="health"
               />
-              <text y={i ? 47 : 54}>{agent.name}</text>
-              <text y={i ? 65 : 72} className="number">
-                {agent.trust.toFixed(4)} ·{" "}
-                {active === id
-                  ? "leased"
-                  : agent.status !== "active"
-                    ? agent.status
-                    : received(id)
-                      ? "delivered"
-                      : "active"}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-      </div><div className="key">
+            );
+          })}
+          {nodes.map((agent, i) => {
+            const [x, y] = positions[i],
+              Icon = icons[i],
+              id = agent.agent_id;
+            const toggle = () => select(open === id ? "" : id);
+            return (
+              <g
+                key={id}
+                className={
+                  "vertex " +
+                  (agent.status === "active" ? "healthy" : "isolated") +
+                  (active === id ? " transmitting" : "")
+                }
+                transform={"translate(" + x + "," + y + ")"}
+                tabIndex={0}
+                role="button"
+                aria-label={"Inspect " + agent.name}
+                aria-pressed={open === id}
+                onClick={toggle}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    toggle();
+                  }
+                }}
+              >
+                <circle r={i ? 29 : 36} className="halo" />
+                <circle
+                  r={i ? 23 : 30}
+                  className={"disc " + (i ? "" : "hub")}
+                />
+                <Icon
+                  x={-12}
+                  y={-12}
+                  size={24}
+                  color={i ? "#4338ca" : "white"}
+                />
+                <circle
+                  cx={i ? 18 : 22}
+                  cy={i ? -17 : -21}
+                  r="6"
+                  stroke="white"
+                  strokeWidth={2}
+                  className="health"
+                />
+                <text y={i ? 47 : 54}>{agent.name}</text>
+                <text y={i ? 65 : 72} className="number">
+                  {agent.trust.toFixed(4)} ·{" "}
+                  {active === id
+                    ? "leased"
+                    : agent.status !== "active"
+                      ? agent.status
+                      : received(id)
+                        ? "delivered"
+                        : "active"}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="key">
         <span>Available route</span>
         <span>Lease active</span>
         <span>Delivered</span>

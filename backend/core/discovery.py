@@ -9,15 +9,15 @@ SYNONYMS = {
 }
 
 
-def discover(
-    s, skill, scope, excluded=(), min_trust_threshold=None, *, solicit=None
-):
+def discover(s, skill, scope, excluded=(), min_trust_threshold=None, *, solicit=None):
     trace = []
     with s.lock:
         history = [(r.worker, r.verified) for r, w in records(s) if w]
         candidates = [(row, card(s, row["id"])) for row in s.rows()]
     if min_trust_threshold is None:
-        min_trust_threshold=trust_floor(sum(profile.is_seed_anchor for _,profile in candidates))
+        min_trust_threshold = trust_floor(
+            sum(profile.is_seed_anchor for _, profile in candidates)
+        )
     for row, a in candidates:
         tags = {c.tag for c in a.capabilities}
         match = 1 if skill in tags else 0.8 if tags & SYNONYMS.get(skill, set()) else 0

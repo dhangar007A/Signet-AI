@@ -89,4 +89,9 @@
     flex-wrap: wrap;
   }
 }
-.judge:fullscreen{overflow:auto;background:white;border-radius:0;padding:3vw}
+.judge:fullscreen {
+  overflow: auto;
+  background: white;
+  border-radius: 0;
+  padding: 3vw;
+}

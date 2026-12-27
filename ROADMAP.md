@@ -28,7 +28,7 @@ Start with a question about the quiz. Show who made it and why they won. Challen
 
 ## Implementation record
 
-All seven phases are implemented. The release check covered 53 Python tests, a TypeScript production build, a fresh FastAPI instance and the compiled React bundle in jsdom. The automated walkthrough ran with pauses skipped and verified the exported report’s embedded packet. A visual browser review remains outstanding.
+The release check covered 69 Python tests, a TypeScript production build, a fresh FastAPI instance and the compiled React bundle in jsdom. The automated walkthrough verified the exported report’s embedded packet. A visual browser review remains outstanding.
 
 | Inspect | Location |
 |---|---|
@@ -38,4 +38,16 @@ All seven phases are implemented. The release check covered 53 Python tests, a T
 | Guided presentation | Judge Mode → Start walkthrough → Save report |
 | Reliability and scoring tests | [Runtime](tests/test_runtime.py) and [playground](tests/test_playground.py) |
 
-The score shown with each proposal is smoothed historical reliability. There is no fabricated ETA. The lab reports measured times and uses a passive comparison policy. An interrupted process triggers rediscovery without an invented review. Keys still originate from a trusted local registry, and process separation does not provide a hostile-code sandbox.
+## Phases 8–14
+
+| Phase | Acceptance check | Evidence |
+|---|---|---|
+| 8 · Independent verification | A signed wrong answer passes identity verification and fails content checks | [Challenge tests](tests/test_correctness.py) |
+| 9 · Presentation | Inspect signed proposals, zoom the graph and present Judge Mode full screen | [Console](frontend/src/components/Console.tsx) |
+| 10 · Onboarding | Two sponsors unlock work. A failure removes access. Retraining retains the strike. | [Training tests](tests/test_training.py) |
+| 11 · Measurement | Compare four ring sizes and count false rejections and acceptances | [Benchmark tests](tests/test_benchmarks.py) |
+| 12 · Replay | Move between the first lease, failover and final state without mutation | [Replay](frontend/src/components/Replay.tsx) |
+| 13 · Assessment | Reject a wrong mark even when the total adds up, then verify the replacement | [Assessment tests](tests/test_assessment.py) |
+| 14 · Deployment | Check operator access, file-backed worker identities and signed audit heads | [Hardening tests](tests/test_hardening.py) and [container CI](.github/workflows/checks.yml) |
+
+The benchmark uses synthetic fixtures. Timings vary by machine. Workers share a trusted host. Keep a saved checkpoint outside the registry to detect rollback.

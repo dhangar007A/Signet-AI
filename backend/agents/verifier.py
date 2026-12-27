@@ -22,7 +22,9 @@ def check_question(q, facts):
         errors.append("CITATION_MISMATCH")
     if q.options[q.answer] != source[answer]:
         errors.append("WRONG_ANSWER")
-    if len(set(q.options)) != 4 or not set(q.options) <= {f[answer] for f in facts.values()}:
+    if len(set(q.options)) != 4 or not set(q.options) <= {
+        f[answer] for f in facts.values()
+    }:
         errors.append("INVALID_OPTIONS")
     citation = f"According to [{source['source_quote_id']}], "
     claim = f"{source['concept']} is defined as {source['definition']}."

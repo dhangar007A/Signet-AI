@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ShieldCheck, ChevronRight } from "lucide-react";
 import { api, Entry } from "../api";
+import { saveJSON } from "./Benchmarks";
 export function Details({ value }: { value: unknown }) {
   return <pre>{JSON.stringify(value, null, 2)}</pre>;
 }
@@ -50,16 +51,52 @@ export default function AuditLogViewer({ events }: { events: Entry[] }) {
     <section>
       <header>
         <h2>Audit trail</h2>
-        <button
-          className="primary"
-          onClick={() =>
-            api("audit/verify")
-              .then(set)
-              .catch((e) => set({ error: e.message }))
-          }
-        >
-          <ShieldCheck /> Verify chain
-        </button>
+        <div className="flex gap-3 flex-wrap">
+          <button
+            className="secondary"
+            onClick={() =>
+              api("audit/checkpoint")
+                .then((c) => saveJSON("signet-checkpoint.json", c))
+                .catch((e) => set({ error: e.message }))
+            }
+          >
+            Save signed checkpoint
+          </button>
+          <label className="secondary cursor-pointer">
+            Compare saved checkpoint
+            <input
+              className="sr-only"
+              type="file"
+              accept=".json"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                try {
+                  set(
+                    await api(
+                      "audit/checkpoint",
+                      true,
+                      JSON.parse(await file.text()),
+                    ),
+                  );
+                } catch (err) {
+                  set({ error: String(err) });
+                }
+              }}
+            />
+          </label>
+          <button
+            className="primary"
+            onClick={() =>
+              api("audit/verify")
+                .then(set)
+                .catch((e) => set({ error: e.message }))
+            }
+          >
+            <ShieldCheck /> Verify chain
+          </button>
+        </div>
       </header>
       {result && <Details value={result} />}
       <Log events={[...events].reverse()} />

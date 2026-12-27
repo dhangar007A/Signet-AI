@@ -14,6 +14,8 @@
 
 **Controlled comparison.** On the same reciprocal graph, seeding every account gives ShadyAgent 0.349794. Restricting seeds to approved identities drops it to zero.
 
-**Limits.** Local subprocesses sign bids, outputs and receipts. The registry provisions keys, so a compromised host can impersonate workers. Production needs separate key custody, authenticated controls and external checkpoints. The fixed trust floor fits a small network. Verification checks fidelity to supplied text. Free-form grading and remote execution were omitted for reproducibility.
+**Independent check.** A valid signature can accompany a wrong answer. The verifier checks the supplied passages independently of generation. Synthetic tests accepted 5/5 valid submissions and rejected 25/25 altered or incorrect ones. A second workflow checks weighted marks and retries a faulty grade.
+
+**Limits.** Workers share a trusted OS account. Production needs separate key custody and per-user access controls. Save signed checkpoints externally. Verification establishes fidelity to supplied text. Grading uses synthetic numeric inputs.
 
 **AI log.** OpenAI Codex translated the supplied design and competition brief into code, tests and a recorded walkthrough. Its original coordinator recognized a saboteur by name, and the normal demo had no competing builder. The revised runner binds implementations to registered identities, isolates fault injection in the lab and logs both rankings. An earlier fixture obscured the immediate trust drop, so the report now separates initial, rejection and final scores. The compiled UI was tested with jsdom against FastAPI after browser access failed.

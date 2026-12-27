@@ -1,4 +1,5 @@
 import sqlite3
+from pathlib import Path
 from threading import RLock
 from contextlib import contextmanager
 from backend.config import DATABASE
@@ -6,6 +7,11 @@ from backend.config import DATABASE
 
 class Store:
     def __init__(self, path=DATABASE):
+        self.key_dir = (
+            None
+            if str(path) == ":memory:"
+            else str(Path(str(path) + ".keys").resolve())
+        )
         self.lock = RLock()
         self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row

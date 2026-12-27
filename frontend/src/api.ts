@@ -34,6 +34,11 @@ export type Packet = {
     }[];
   };
 };
+let operatorToken = "";
+export function authenticate(token: string) {
+  operatorToken = token;
+}
+export class AuthRequired extends Error {}
 export async function api<T>(
   path: string,
   post = false,
@@ -41,10 +46,15 @@ export async function api<T>(
 ): Promise<T> {
   const response = await fetch("/api/" + path, {
     method: post ? "POST" : "GET",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
+    headers: {
+      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(operatorToken ? { Authorization: "Bearer " + operatorToken } : {}),
+    },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) {
+    if (response.status === 401)
+      throw new AuthRequired("Operator sign-in required");
     const detail = (await response.json()).detail;
     throw Error(
       Array.isArray(detail) ? detail[0].msg : detail || response.statusText,

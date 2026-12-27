@@ -16,6 +16,8 @@ python run.py
 
 Open **[the dashboard](http://127.0.0.1:8000)** or [API docs](http://127.0.0.1:8000/docs). Setup installs packages and builds the frontend. Once installed, `python -m uvicorn backend.main:app` starts the built app offline. No account, API key or remote model required. For a zero-install preview, download the repository and open `DEMO.html` locally. Use the arrow keys to step through four recorded runs.
 
+For Docker, use `docker compose up --build` instead of `python run.py`. The non-root container binds to loopback on port 8000 and keeps the database and keys together in the registry volume.
+
 ## Start with Judge Mode
 
 Select **Judge Mode → Start walkthrough**. It checks existing registrations, runs one real task and all three required attacks, verifies a deliberately changed copy and checks the audit chain. **Skip pauses** runs at machine speed. **Save report** exports the eight stages as JSON. The report contains the independently signed packet under `findings[1].evidence.packet`. The report itself is a presentation record. Its checkpoint covers this registry's history up to the check.
@@ -37,6 +39,13 @@ Select **Judge Mode → Start walkthrough**. It checks existing registrations, r
 | Worker failure | A process exit or missed deadline triggered rediscovery. The backup completed the packet without a fabricated bad-work strike. |
 
 Use the **Attack lab** tab to tune the input sizes. Each comparison states the simpler rule evaluated on the same samples. For example, treating *all* identities as seeds gives ShadyAgent 0.349794 on the default reciprocal graph. Approved seeds alone give it 0.000000. The comparison never changes the live policy. Timings show elapsed milliseconds on the running machine. Recovery spans the failover event through the completed replacement proof.
+
+## Follow-up demos
+
+- In **Attack lab**, choose a signed wrong answer. Inspect the passing signature and the failing content check side by side. Run benchmarks to download counts for four ring sizes and a measured recovery time.
+- In **Audit trail**, select a bad-work simulation and jump to failover. Scrubbing the timeline reconstructs the recorded state without rerunning workers. Save a signed checkpoint separately and compare it after another run.
+- In **Agents**, trace a trainee from restricted practice through sponsorship, failed work and supervised return. Each milestone runs from scratch in an isolated registry.
+- In **Assessment**, inject a scoring error. The auditor recomputes the mark for each answer and a backup corrects the grade. Use `scripts/verify.py` with the assessment coordinator DID pinned separately. Each simulation has its own issuer.
 
 ## Architecture
 
@@ -82,6 +91,7 @@ python scripts/run_attacks.py --attack all --json
 python scripts/run_attacks.py --export signet-quiz.json
 python scripts/verify.py signet-quiz.json --issuer "TRUSTED_COORDINATOR_DID"
 python scripts/export_demo.py
+python scripts/benchmark.py
 python -m pytest -q
 ```
 
@@ -101,6 +111,11 @@ For development start the API and run `npm run dev` in frontend. With a fresh pr
 | POST | /api/agents/{did}/{action} | pause, resume, release from quarantine, kill |
 | POST | /api/attacks/{name} | impersonation, fake_reviews, bad_work, scope, tamper, worker_failure |
 | GET | /api/audit/verify | Count and head hash or the first invalid row |
+| GET, POST | /api/audit/checkpoint | Download a signed head or compare a saved head with the current history |
+| POST | /api/challenge | Try `{"case":"signed_wrong","question":1}` |
+| POST | /api/training/{stage} | trial, promote, quarantine, rehabilitate |
+| POST | /api/benchmarks | Synthetic test results and local timings |
+| POST | /api/assessment?simulate_error=true | Try `{"answers":[42,16,null,64],"weights":[2,3,1,4]}` |
 
 Attack POST bodies accept optional JSON fields `puppets` (3–10), `spam` (1–30), `replays` (1–20), `citations` (1–5), `fault` (crash or timeout) and `every` (1–3). The CLI accepts the same object via `--options`. The `all` preset covers the three mandatory attacks.
 
@@ -114,8 +129,10 @@ A custom brief includes a topic and 5–30 passages. IDs, terms and definitions 
 
 ## Scope and assumptions
 
-Use synthetic inputs, one FastAPI server process and loopback only. The operator API has no login. Private keys are generated on first startup and stored in the ignored SQLite file. The parent supplies each child its own signing key through a pipe. This isolates process failures, but the host and registry remain trusted. All workers run under the same OS user. Keep the database and .env private. Card signing uses sorted compact UTF-8 JSON with a constrained data model. It implements a subset of RFC 8785.
+Use synthetic inputs, one FastAPI server process and loopback only. Operator access is open by default. To restrict all `/api/` calls, set `SIGNET_OPERATOR_TOKEN` in `.env` before startup. The dashboard prompts on 401 and holds the token in memory. Other clients must send an Authorization header with the Bearer scheme.
 
-The coordinator and four specialists are operator-approved seeds. New agents have no incoming trust by default. The attack harness injects past signed jobs before the first scoring round. The absolute 0.15 cutoff suits this tiny graph. Quarantine release preserves strikes and reputation. A revoked agent remains excluded.
+On fresh persistent registries, workers generate keys in child processes and store them alongside the database in `<database>.keys/`. The coordinator, legacy workers and disposable registries use SQLite key storage. Protect the database, key directory and .env together. The host is trusted and workers share an OS user. Card signing uses sorted compact UTF-8 JSON with a constrained data model implementing a subset of RFC 8785.
+
+The coordinator and four specialists are operator-approved seeds. New agents have no incoming trust by default. The attack harness injects past signed jobs before the first scoring round. The floor is min(0.15, 0.75 / approved seed count), so extra unapproved identities cannot lower it. Quarantine release preserves strikes and reputation. A revoked agent remains excluded.
 
 Optional local integration uses `LLM_PROVIDER=local` plus `LLM_API_KEY` in .env. Only then does the builder POST facts to http://127.0.0.1:8080/order with a bearer token. It accepts a permutation of zero-based indices in the order field. On failure it restores corpus order. Generation and verification remain deterministic by default.

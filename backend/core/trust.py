@@ -125,7 +125,7 @@ def eigen(ids, anchors, edges, *, explain=None):
 
 def trust_floor(anchor_count):
     # Only operator-approved anchors count. Creating untrusted accounts cannot lower the floor.
-    return min(MIN_TRUST, 0.75 / max(1,anchor_count))
+    return min(MIN_TRUST, 0.75 / max(1, anchor_count))
 
 
 def recalc(s):
@@ -153,7 +153,9 @@ def recalc(s):
         s.sql("UPDATE agents SET score=? WHERE id=?", (v, i))
         s.sql("INSERT INTO history(agent,score) VALUES(?,?)", (i, v))
         trial_only = profiles[i].allowed_permissions == ["practice:quiz"]
-        if ((v < floor and not trial_only) or row["strikes"] >= 2) and profiles[i].status in (
+        if ((v < floor and not trial_only) or row["strikes"] >= 2) and profiles[
+            i
+        ].status in (
             "active",
             "paused",
         ):

@@ -213,7 +213,17 @@ export default function JudgeMode({
     <section className="judge">
       <header>
         <h2>Live walkthrough</h2>
-        {document.fullscreenEnabled&&<button className="secondary" onClick={()=>{if(document.fullscreenElement)document.exitFullscreen();else document.querySelector('.judge')?.requestFullscreen()}}>Toggle full screen</button>}
+        {document.fullscreenEnabled && (
+          <button
+            className="secondary"
+            onClick={() => {
+              if (document.fullscreenElement) document.exitFullscreen();
+              else document.querySelector(".judge")?.requestFullscreen();
+            }}
+          >
+            Toggle full screen
+          </button>
+        )}
         <div className="flex gap-3 items-center flex-wrap">
           {playing ? (
             <>

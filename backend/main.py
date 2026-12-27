@@ -1,5 +1,8 @@
 from contextlib import asynccontextmanager
 import json
+import os
+from secrets import compare_digest
+from backend.core.checkpoint import Checkpoint, create_checkpoint, compare_checkpoint
 from threading import Lock
 from typing import Literal
 from fastapi import FastAPI, HTTPException, Request, Header
@@ -20,10 +23,11 @@ from backend.attacks.scenarios import run, SCENARIOS, EXTRAS, LabOptions
 from backend.attacks.correctness import challenge, Challenge
 from backend.core.training import train
 from backend.attacks.benchmarks import benchmark
-from backend.core.assessment import assess,Submission
+from backend.core.assessment import assess, Submission
 
 
 def create_app(path=DATABASE, delay=2):
+    operator_token = os.getenv("SIGNET_OPERATOR_TOKEN", "")
     busy = Lock()
     lab_busy = Lock()
 
@@ -50,7 +54,7 @@ def create_app(path=DATABASE, delay=2):
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "Idempotency-Key"],
+        allow_headers=["Content-Type", "Idempotency-Key", "Authorization"],
     )
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
@@ -59,6 +63,17 @@ def create_app(path=DATABASE, delay=2):
     @app.middleware("http")
     async def local(request: Request, call_next):
         from fastapi.responses import JSONResponse
+
+        if (
+            operator_token
+            and request.url.path.startswith("/api/")
+            and request.method != "OPTIONS"
+        ):
+            expected = ("Bearer " + operator_token).encode()
+            if not compare_digest(
+                request.headers.get("authorization", "").encode(), expected
+            ):
+                return JSONResponse({"detail": "Operator sign-in required"}, 401)
 
         if (
             request.method == "POST"
@@ -157,13 +172,13 @@ def create_app(path=DATABASE, delay=2):
             return inspect_proof(document, s.named("Orchestrator"))
 
     @app.post("/api/assessment")
-    def assessment(submission:Submission,simulate_error:bool=False):
+    def assessment(submission: Submission, simulate_error: bool = False):
         if not lab_busy.acquire(False):
-            raise HTTPException(409,"Simulation already running")
+            raise HTTPException(409, "Simulation already running")
         try:
-            result=assess(submission,simulate_error)
+            result = assess(submission, simulate_error)
             with app.state.store.transaction():
-                log(app.state.store,"Assessment run",**result)
+                log(app.state.store, "Assessment run", **result)
             return result
         finally:
             lab_busy.release()
@@ -171,20 +186,20 @@ def create_app(path=DATABASE, delay=2):
     @app.post("/api/benchmarks")
     def benchmarks():
         if not lab_busy.acquire(False):
-            raise HTTPException(409,"Simulation already running")
+            raise HTTPException(409, "Simulation already running")
         try:
-            result=benchmark()
+            result = benchmark()
             with app.state.store.transaction():
-                log(app.state.store,"Benchmark",**result)
+                log(app.state.store, "Benchmark", **result)
             return result
         finally:
             lab_busy.release()
 
     @app.post("/api/training/{stage}")
-    def training(stage: Literal["trial","promote","quarantine","rehabilitate"]):
-        result=train(stage)
+    def training(stage: Literal["trial", "promote", "quarantine", "rehabilitate"]):
+        result = train(stage)
         with app.state.store.transaction():
-            log(app.state.store,"Training simulation",stage=stage,**result)
+            log(app.state.store, "Training simulation", stage=stage, **result)
         return result
 
     @app.post("/api/challenge")
@@ -192,7 +207,7 @@ def create_app(path=DATABASE, delay=2):
         result = challenge(case)
         s = app.state.store
         with s.transaction():
-            log(s,"Correctness challenge",case=case.model_dump(),result=result)
+            log(s, "Correctness challenge", case=case.model_dump(), result=result)
         return result
 
     @app.post("/api/attacks/{name}")
@@ -209,6 +224,21 @@ def create_app(path=DATABASE, delay=2):
         with s.transaction():
             log(s, "Attack lab", **report)
         return report
+
+    @app.get("/api/audit/checkpoint")
+    def checkpoint():
+        s = app.state.store
+        with s.lock:
+            try:
+                return create_checkpoint(s)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc))
+
+    @app.post("/api/audit/checkpoint")
+    def compare(saved: Checkpoint):
+        s = app.state.store
+        with s.lock:
+            return compare_checkpoint(s, saved)
 
     @app.get("/api/audit/verify")
     def verify():

@@ -52,7 +52,7 @@ def skill(step):
     )
 
 
-def seed(s,steps=STEPS):
+def seed(s, steps=STEPS):
     with s.transaction():
         if s.rows():
             return
@@ -66,7 +66,15 @@ def seed(s,steps=STEPS):
         for step, owner in zip(steps, ["atlas", "lumen", "prism"]):
             enroll(s, step[0], owner, [skill(step)], [step[2]], True, step[-1])
         if steps is GRADE_STEPS:
-            enroll(s,"BackupEvaluator","cedar",[skill(steps[1])],[steps[1][2]],True,"Independently rescore a rejected delivery")
+            enroll(
+                s,
+                "BackupEvaluator",
+                "cedar",
+                [skill(steps[1])],
+                [steps[1][2]],
+                True,
+                "Independently rescore a rejected delivery",
+            )
             recalc(s)
             return
         alternate = skill(STEPS[1]).model_copy(update={"tag": "quiz_design"})
@@ -86,7 +94,7 @@ def execute(process, index, inputs, grading=False):
     env = process.request("work", inputs=inputs)
     artifact = env.payload["artifact"]
     if grading:
-        return env,grade_errors(index,inputs,artifact)
+        return env, grade_errors(index, inputs, artifact)
     if index == 0:
         extracted = Facts.model_validate(artifact)
         evidence = {
@@ -124,7 +132,7 @@ def pipeline(
         processes = {}
         log(s, "Task started", task=task, topic=brief.topic)
 
-        grading=isinstance(brief,Submission)
+        grading = isinstance(brief, Submission)
         for index, (_, tag, scope, *_) in enumerate(GRADE_STEPS if grading else STEPS):
             inputs = outputs.copy() if index else [brief.model_dump()]
             job = dict(
@@ -141,6 +149,8 @@ def pipeline(
                     if worker not in processes:
                         with s.lock:
                             key = s.get(worker)["secret"]
+                            if key is None:
+                                key = dict(directory=s.key_dir, identity=worker)
                         role = "faulty" if worker == faulty else profile.name
                         proc = Worker(key, role, (faults or {}).get(worker), citations)
                         stack.callback(proc.close)
@@ -192,7 +202,7 @@ def pipeline(
                     )
                     with s.transaction():
                         gate(s, lease, intent, "execute", scope)
-                    env, errors = execute(process, index, inputs,grading)
+                    env, errors = execute(process, index, inputs, grading)
                     artifact = env.payload["artifact"]
                     receipt = delivery(
                         task, tag, requester, worker, artifact, not errors
