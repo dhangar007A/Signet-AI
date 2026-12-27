@@ -1,0 +1,28 @@
+body{background:#f1f5f8;min-height:100vh}
+nav strong img{width:38px}
+nav .tabs{gap:10px}
+nav .tabs button{font-size:13px}
+.healthRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.healthRow>div{padding:14px 18px;display:flex;align-items:center;gap:14px;border:1px solid #dbe4eb;border-radius:13px;background:white}
+.healthRow svg{box-sizing:content-box;background:#f0edff;padding:11px;border-radius:12px;color:#594bec}
+.healthRow>div:nth-child(2) svg{background:#dbfaf0;color:#047e69}
+.healthRow>div:nth-child(3) svg{background:#e6f2ff;color:#1972bf}
+.healthRow>div:nth-child(4) svg{background:#ffeddc;color:#bc5623}
+.healthRow b{font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
+.healthRow p{font-size:13px}
+.comms,.toolSection{margin-bottom:22px}
+.stream{max-height:285px;overflow:auto}
+.stream>p{padding:12px 22px 20px}
+.stream summary{display:grid;grid-template-columns:105px 1fr 1fr 54px;align-items:center;gap:10px}
+.stream summary:hover{background:#f2f5ff}
+.stream summary span{color:#526681;overflow-wrap:anywhere}
+.stream time,.stream code{font:12px monospace}
+.meshCanvas{overflow:auto;max-height:425px}
+.meshCanvas svg{display:block}
+.zoomBtns{display:flex;gap:7px;align-items:center;justify-content:flex-end;padding:6px 12px 0}
+.zoomBtns button{font:13px monospace;padding:3px 8px;background:white;border:1px solid #d6e1eb;border-radius:6px}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #6593ff;outline-offset:2px}
+@media(max-width:1100px){nav .live{display:none}nav .tabs{gap:4px}}
+@media(max-width:900px){nav .wrap{flex-direction:column;align-items:flex-start;padding-top:10px}nav .tabs{width:100%;overflow:auto;flex-wrap:nowrap}nav .tabs button{white-space:nowrap;padding:12px 8px}.healthRow{grid-template-columns:repeat(2,minmax(0,1fr))}.title{flex-wrap:wrap;gap:12px}}
+@media(max-width:640px){.healthRow>div{padding:10px;gap:6px}.healthRow svg{padding:6px}.healthRow b{font-size:19px}.healthRow p{font-size:12px}.stream summary{grid-template-columns:1fr auto}.stream summary b{grid-column:1/-1;grid-row:1}.stream summary span{grid-row:3;grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}

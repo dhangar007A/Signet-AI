@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Hexagon,
-  Network,
   LayoutGrid,
   Bot,
   FlaskConical,
@@ -19,6 +17,7 @@ import PacketViewer from "./components/PacketViewer";
 import BriefEditor from "./components/BriefEditor";
 import JudgeMode from "./components/JudgeMode";
 import "./style.css";
+import {Console, Health} from "./components/Console"
 const tabs = ["Overview", "Agents", "Attack lab", "Audit trail", "Judge Mode"];
 function App() {
   const [tab, setTab] = useState(0),
@@ -91,10 +90,7 @@ function App() {
       <nav>
         <div className="wrap">
           <strong>
-            <span>
-              <Hexagon />
-              <Network />
-            </span>
+            <img src="/signet.svg" alt=""/>
             Signet AI
           </strong>
           <div className="tabs">
@@ -162,6 +158,7 @@ function App() {
           )}
         </div>
         {err && <p role="alert">{err}</p>}
+        {!tab&&<Health state={state}/>}
         {(tab === 0 || tab === 2) && (
           <div className={!tab ? "panels" : ""}>
             {!tab && (
@@ -181,6 +178,7 @@ function App() {
             />
           </div>
         )}
+        {!tab && <Console events={state.events}/>}
         {!tab && result && !state.running && (
           <PacketViewer key={result.task_id} packet={result} />
         )}

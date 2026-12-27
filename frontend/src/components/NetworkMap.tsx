@@ -28,6 +28,7 @@ export default function NetworkMap({
   active?: string;
 }) {
   const [open, select] = useState("");
+  const [zoom,setZoom]=useState(100)
   const current = agents.find((a) => a.agent_id === open);
   const deliveries = trace
     .filter((e) => e.kind === "Bilateral receipt")
@@ -37,7 +38,9 @@ export default function NetworkMap({
   const nodes = agents.slice(0, positions.length);
   return (
     <div className="mesh">
-      <svg viewBox="0 0 670 268" role="group" aria-label="Live agent network">
+      <div className="zoomBtns"><button aria-label="Zoom out" disabled={zoom<=100} onClick={()=>setZoom(zoom-25)}>−</button><button aria-label="Reset zoom" onClick={()=>setZoom(100)}>{zoom}%</button><button aria-label="Zoom in" disabled={zoom>=200} onClick={()=>setZoom(zoom+25)}>+</button></div>
+      <div className="meshCanvas">
+      <svg style={{width:zoom+'%'}} viewBox="0 0 670 268" role="group" aria-label="Live agent network">
         {nodes.slice(1).map((agent, i) => {
           const [x, y] = positions[i + 1];
           const startX = x < 335 ? 305 : 365;
@@ -123,7 +126,7 @@ export default function NetworkMap({
           );
         })}
       </svg>
-      <div className="key">
+      </div><div className="key">
         <span>Available route</span>
         <span>Lease active</span>
         <span>Delivered</span>
