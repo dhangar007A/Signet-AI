@@ -7,8 +7,10 @@ import {
   ScrollText,
   Play,
   Presentation,
+  ClipboardCheck,
 } from "lucide-react";
 import AgentTable from "./components/AgentTable";
+import Assessment from "./components/Assessment"
 import Benchmarks from "./components/Benchmarks"
 import Training from "./components/Training"
 import TaskRunnerPanel from "./components/TaskRunnerPanel";
@@ -21,7 +23,7 @@ import BriefEditor from "./components/BriefEditor";
 import JudgeMode from "./components/JudgeMode";
 import "./style.css";
 import {Console, Health} from "./components/Console"
-const tabs = ["Overview", "Agents", "Attack lab", "Audit trail", "Judge Mode"];
+const tabs = ["Overview", "Agents", "Attack lab", "Audit trail", "Judge Mode","Assessment"];
 function App() {
   const [tab, setTab] = useState(0),
     [state, set] = useState<State>({ agents: [], events: [], running: false });
@@ -104,6 +106,7 @@ function App() {
                 FlaskConical,
                 ScrollText,
                 Presentation,
+                ClipboardCheck,
               ][i];
               return (
                 <button
@@ -131,6 +134,7 @@ function App() {
                   "Attack lab",
                   "Event history",
                   "Judge Mode",
+                  "Assessment",
                 ][tab]
               }
             </h1>
@@ -142,6 +146,7 @@ function App() {
                   "Each simulation runs in a fresh, isolated network.",
                   "Inspect signed actions and verify the SHA-256 chain.",
                   "Run the network from registration checks to independent verification.",
+                  "Analyze responses, apply a rubric and audit each decision in a separate network.",
                 ][tab]
               }
             </p>
@@ -194,6 +199,7 @@ function App() {
         )}
         {tab===1&&<Training/>}
         {tab===2&&<Benchmarks busy={locked} lock={working}/>}
+        {tab===5&&<Assessment busy={locked} lock={working}/>}
         {tab === 3 && <><Replay events={state.events}/><AuditLogViewer events={state.events} /></>}
         <div hidden={tab !== 4}>
           <JudgeMode state={state} busy={locked} lock={working} brief={brief} />

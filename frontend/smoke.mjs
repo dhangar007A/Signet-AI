@@ -44,6 +44,10 @@ try {
   await click("Check submission","Signature valid")
   if(!document.body.textContent.includes("Content incorrect"))throw Error("Missed signed wrong answer")
   await click("Scope escalation", "LEASE_DENIED");
+  await click("Run benchmarks","Save benchmark results")
+  await click("Assessment","Arithmetic practice")
+  await click("Run assessment","Verified score")
+  if(!document.body.textContent.includes("UNSUPPORTED_MARK_1"))throw Error("Missed invalid mark")
   await click("Agents", "Registered agents");
   await click("Approve retraining","Supervised return")
   await click("ScoutAgent", "Trust history");
@@ -55,7 +59,7 @@ try {
   source.value=[...source.options].find(o=>o.text.includes('bad_work')).value
   source.dispatchEvent(new window.Event("change",{bubbles:true}))
   await click("Jump to failover","Failover")
-  if(!document.querySelector(".replay .metrics").textContent.includes("quarantined"))throw Error("Missing historical quarantine")
+  await waitFor(()=>document.querySelector(".replay .metrics").textContent.includes("quarantined"),"historical quarantine")
   await click("Verify chain", '"valid": true');
   await click("Judge Mode", "Live walkthrough");
   document.querySelector(".judge input").click();

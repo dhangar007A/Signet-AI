@@ -5,6 +5,7 @@ from uuid import uuid4
 from backend.models import Skill, Brief, Facts, Quiz, Bundle, Verdict
 from backend.agents.scout import DEFAULT
 from backend.agents.verifier import AuditVerifierAgent
+from backend.agents.grading import Submission, GRADE_STEPS, grade_errors
 from .registry import actor, enroll, card, check
 from .runtime import Worker, WorkerFault
 from .crypto import digest
@@ -51,7 +52,7 @@ def skill(step):
     )
 
 
-def seed(s):
+def seed(s,steps=STEPS):
     with s.transaction():
         if s.rows():
             return
@@ -62,8 +63,12 @@ def seed(s):
             anchor=True,
             description="Delegate work and sign receipts",
         )
-        for step, owner in zip(STEPS, ["atlas", "lumen", "prism"]):
+        for step, owner in zip(steps, ["atlas", "lumen", "prism"]):
             enroll(s, step[0], owner, [skill(step)], [step[2]], True, step[-1])
+        if steps is GRADE_STEPS:
+            enroll(s,"BackupEvaluator","cedar",[skill(steps[1])],[steps[1][2]],True,"Independently rescore a rejected delivery")
+            recalc(s)
+            return
         alternate = skill(STEPS[1]).model_copy(update={"tag": "quiz_design"})
         enroll(
             s,
@@ -77,9 +82,11 @@ def seed(s):
         recalc(s)
 
 
-def execute(process, index, inputs):
+def execute(process, index, inputs, grading=False):
     env = process.request("work", inputs=inputs)
     artifact = env.payload["artifact"]
+    if grading:
+        return env,grade_errors(index,inputs,artifact)
     if index == 0:
         extracted = Facts.model_validate(artifact)
         evidence = {
@@ -117,7 +124,8 @@ def pipeline(
         processes = {}
         log(s, "Task started", task=task, topic=brief.topic)
 
-        for index, (_, tag, scope, *_) in enumerate(STEPS):
+        grading=isinstance(brief,Submission)
+        for index, (_, tag, scope, *_) in enumerate(GRADE_STEPS if grading else STEPS):
             inputs = outputs.copy() if index else [brief.model_dump()]
             job = dict(
                 task_id=task,
@@ -184,7 +192,7 @@ def pipeline(
                     )
                     with s.transaction():
                         gate(s, lease, intent, "execute", scope)
-                    env, errors = execute(process, index, inputs)
+                    env, errors = execute(process, index, inputs,grading)
                     artifact = env.payload["artifact"]
                     receipt = delivery(
                         task, tag, requester, worker, artifact, not errors

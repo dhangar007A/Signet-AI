@@ -39,3 +39,6 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #65
 .replay header,.toolSection header{flex-wrap:wrap;gap:8px}
 .replay .metrics>div{overflow-wrap:anywhere}
 .replay .metrics b{display:block;margin:5px 0;font:600 18px monospace}
+.toolSection td input{border:1px solid #c9d3e3;padding:9px 12px;width:115px;border-radius:8px;background:#fcfdff}
+.toolSection form label{font-size:14px;color:#4a5974}
+.toolSection form input[type=checkbox]{accent-color:#5146df}

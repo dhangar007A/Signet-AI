@@ -11,6 +11,7 @@ from backend.agents.scout import ScoutAgent
 from backend.agents.quiz_builder import QuizBuilderAgent, ReviewDeckAgent
 from backend.agents.verifier import AuditVerifierAgent
 from backend.agents.bad_agents import LazySaboteur
+from backend.agents.grading import SubmissionAnalyzer,RubricEvaluator,GradingAuditor
 from backend.core.crypto import did, digest, sign, unsigned, verify
 from backend.models import Brief, Lease
 
@@ -46,6 +47,10 @@ def main():
         "ReviewDeckAgent": ReviewDeckAgent,
         "AuditVerifierAgent": AuditVerifierAgent,
         "faulty": LazySaboteur,
+        "SubmissionAnalyzer":SubmissionAnalyzer,
+        "RubricEvaluator":RubricEvaluator,
+        "GradingAuditor":GradingAuditor,
+        "BackupEvaluator":RubricEvaluator,
     }
     handler = handlers[role]
     proposal = context = artifact = None
@@ -83,6 +88,9 @@ def main():
             except ValueError:
                 send({"error": "Invalid worker input"})
                 return
+            if init["fault"]=="misgrade":
+                artifact["marks"][0]=0 if artifact["marks"][0] else inputs[0]["responses"][0]["weight"]
+                artifact["earned"]=sum(artifact["marks"])
             if handler is LazySaboteur:
                 for i in range(1, init["citations"]):
                     artifact["questions"].append(
