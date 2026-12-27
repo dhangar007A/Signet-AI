@@ -3,7 +3,6 @@
 import base64
 from typing import Literal
 from backend.models import Brief, Receipt, Record
-from backend.agents.scout import ScoutAgent
 from backend.agents.verifier import AuditVerifierAgent
 from .crypto import did, digest, sign, unsigned, verify
 
@@ -77,11 +76,12 @@ def inspect_proof(data, expected_coordinator):
 
         verify(issuer, unsigned(proof), proof.signature)
         # JSON key order may change during transport. Compare facts by citation ID.
-        canonical_facts = ScoutAgent.run(proof.brief)
-        by_id = lambda f: f["source_quote_id"]
-        if proof.packet["topic"] != proof.brief.topic or sorted(
-            proof.packet["facts"], key=by_id
-        ) != sorted(canonical_facts["facts"], key=by_id):
+        expected = {ref:tuple(part.strip() for part in text.split("|",1))
+                    for ref,text in proof.brief.passages.items()}
+        facts = proof.packet["facts"]
+        extracted = {f["source_quote_id"]:(f["concept"],f["definition"]) for f in facts}
+        if (proof.packet["topic"] != proof.brief.topic or len(facts) != len(expected)
+                or extracted != expected):
             return failure("SOURCE_MISMATCH")
         verdict = AuditVerifierAgent.run(proof.packet, proof.quiz)
         if not verdict["passed"] or verdict != proof.audit:

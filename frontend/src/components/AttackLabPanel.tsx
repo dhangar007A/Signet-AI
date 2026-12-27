@@ -9,6 +9,7 @@ import { Log, Details } from "./AuditLogViewer";
 import { Ranking } from "./TaskRunnerPanel";
 import { Entry } from "../api";
 import { Ring } from "./NetworkMap";
+import Challenge from "./Challenge"
 import TrustTimeline from "./TrustTimeline";
 import { useLab, bonus, Comparison } from "./LabControls";
 const attacks = [
@@ -38,6 +39,7 @@ export default function AttackLabPanel({
         <span className="sandbox">{busy ? "Working…" : "Sandbox"}</span>
       </header>
       {expanded && controls}
+      {expanded && <Challenge/>}
       <div className="cards">
         {attacks.map(([id, title, caption], i) => {
           const Icon = [Fingerprint, Users, FileWarning][i];

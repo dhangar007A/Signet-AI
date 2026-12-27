@@ -17,6 +17,7 @@ from backend.core.registry import card, control
 from backend.core.audit import log, events, verify_chain
 from backend.core.proof import inspect_proof
 from backend.attacks.scenarios import run, SCENARIOS, EXTRAS, LabOptions
+from backend.attacks.correctness import challenge, Challenge
 
 
 def create_app(path=DATABASE, delay=2):
@@ -151,6 +152,14 @@ def create_app(path=DATABASE, delay=2):
         s = app.state.store
         with s.lock:
             return inspect_proof(document, s.named("Orchestrator"))
+
+    @app.post("/api/challenge")
+    def correctness(case: Challenge):
+        result = challenge(case)
+        s = app.state.store
+        with s.transaction():
+            log(s,"Correctness challenge",case=case.model_dump(),result=result)
+        return result
 
     @app.post("/api/attacks/{name}")
     def attack(name: str, options: LabOptions | None = None):

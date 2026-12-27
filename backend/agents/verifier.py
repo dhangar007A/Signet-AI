@@ -1,7 +1,34 @@
 from pydantic import ValidationError
 from backend.models import Quiz
 from backend.core.crypto import digest
-from .quiz_builder import prompt
+
+
+def check_question(q, facts):
+    """Resolve the question text against the corpus before looking at its citation."""
+    if q.bloom == "Remember":
+        cue = q.prompt.removeprefix("Which concept means “").removesuffix("”?")
+        field, answer = "definition", "concept"
+        valid = q.prompt == f"Which concept means “{cue}”?"
+    else:
+        cue = q.prompt.removeprefix("Which description best fits ").removesuffix("?")
+        field, answer = "concept", "definition"
+        valid = q.prompt == f"Which description best fits {cue}?"
+    matches = [f for f in facts.values() if f[field] == cue]
+    if not valid or len(matches) != 1:
+        return ["UNKNOWN_PROMPT"]
+    source = matches[0]
+    errors = []
+    if q.source_quote_id != source["source_quote_id"]:
+        errors.append("CITATION_MISMATCH")
+    if q.options[q.answer] != source[answer]:
+        errors.append("WRONG_ANSWER")
+    if len(set(q.options)) != 4 or not set(q.options) <= {f[answer] for f in facts.values()}:
+        errors.append("INVALID_OPTIONS")
+    citation = f"According to [{source['source_quote_id']}], "
+    claim = f"{source['concept']} is defined as {source['definition']}."
+    if q.explanation != citation + claim:
+        errors.append("UNSUPPORTED_EXPLANATION")
+    return errors
 
 
 class AuditVerifierAgent:
@@ -33,17 +60,7 @@ class AuditVerifierAgent:
             seen.add(label)
         if quiz and not errors:
             for q in quiz.questions:
-                f = facts[q.source_quote_id]
-                field = "concept" if q.bloom == "Remember" else "definition"
-                if (
-                    q.prompt != prompt(f, q.bloom)
-                    or q.options[q.answer] != f[field]
-                    or len(set(q.options)) != 4
-                    or not set(q.options) <= {x[field] for x in facts.values()}
-                    or q.explanation
-                    != f"According to [{q.source_quote_id}], {f['concept']} is defined as {f['definition']}."
-                ):
-                    errors.append("INCONSISTENT_FACT")
+                errors.extend(check_question(q, facts))
         return dict(
             passed=not errors,
             errors=sorted(set(errors)),
