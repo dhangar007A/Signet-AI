@@ -19,6 +19,7 @@ from backend.core.proof import inspect_proof
 from backend.attacks.scenarios import run, SCENARIOS, EXTRAS, LabOptions
 from backend.attacks.correctness import challenge, Challenge
 from backend.core.training import train
+from backend.attacks.benchmarks import benchmark
 
 
 def create_app(path=DATABASE, delay=2):
@@ -153,6 +154,18 @@ def create_app(path=DATABASE, delay=2):
         s = app.state.store
         with s.lock:
             return inspect_proof(document, s.named("Orchestrator"))
+
+    @app.post("/api/benchmarks")
+    def benchmarks():
+        if not lab_busy.acquire(False):
+            raise HTTPException(409,"Simulation already running")
+        try:
+            result=benchmark()
+            with app.state.store.transaction():
+                log(app.state.store,"Benchmark",**result)
+            return result
+        finally:
+            lab_busy.release()
 
     @app.post("/api/training/{stage}")
     def training(stage: Literal["trial","promote","quarantine","rehabilitate"]):

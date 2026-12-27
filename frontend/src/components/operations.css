@@ -26,3 +26,11 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #65
 @media(max-width:900px){nav .wrap{flex-direction:column;align-items:flex-start;padding-top:10px}nav .tabs{width:100%;overflow:auto;flex-wrap:nowrap}nav .tabs button{white-space:nowrap;padding:12px 8px}.healthRow{grid-template-columns:repeat(2,minmax(0,1fr))}.title{flex-wrap:wrap;gap:12px}}
 @media(max-width:640px){.healthRow>div{padding:10px;gap:6px}.healthRow svg{padding:6px}.healthRow b{font-size:19px}.healthRow p{font-size:12px}.stream summary{grid-template-columns:1fr auto}.stream summary b{grid-column:1/-1;grid-row:1}.stream summary span{grid-row:3;grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px;margin:18px 0}
+.metrics>div{background:#f3f6fb;border-radius:12px;padding:16px}
+.metrics b{font-size:21px}
+.benchRow{display:grid;align-items:center;grid-template-columns:110px 1fr 175px 110px;gap:10px;margin:15px 0}
+.benchRow span,.benchRow i{display:block;height:8px;border-radius:6px;background:#edf2f7;margin:4px 0}
+.benchRow span i{background:#d24861}
+.benchRow span+span i{background:#008971}
+@media(max-width:720px){.benchRow{grid-template-columns:125px 1fr}}
