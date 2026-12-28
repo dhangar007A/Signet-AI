@@ -23,3 +23,16 @@ def test_isolation_and_floor():
         before = c.get("/api/state").json()["agents"]
         assert c.post("/api/training/rehabilitate").is_success
         assert c.get("/api/state").json()["agents"] == before
+
+
+def test_named_trainee_and_sponsor_independence():
+    with TestClient(create_app(":memory:", 0)) as c:
+        newcomer = {"name": "Nova", "owner": "orbit"}
+        result = c.post("/api/training/promote", json=newcomer).json()
+        assert result["selected"] == "Nova"
+        assert result["profile"]["signature"]
+        newcomer["owner"] = "atlas"
+        blocked = c.post("/api/training/quarantine", json=newcomer).json()
+        assert blocked["steps"][-1]["permissions"] == ["practice:quiz"]
+        assert blocked["selected"] != "Nova"
+        assert c.post("/api/training/trial", json={"name": "scoutagent"}).status_code == 422

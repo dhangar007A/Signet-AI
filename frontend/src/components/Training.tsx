@@ -11,6 +11,7 @@ type Step = {
   sponsors: number;
 };
 type TrainingRun = {
+  profile: { name: string; owner_id: string; agent_id: string };
   steps: Step[];
   selected: string;
   floor: number;
@@ -23,6 +24,8 @@ const stages = [
   ["rehabilitate", "Approve retraining"],
 ];
 export default function Training() {
+  const [name, setName] = useState("Apprentice");
+  const [owner, setOwner] = useState("training");
   const [r, set] = useState<TrainingRun>(),
     [busy, lock] = useState(false),
     [error, fail] = useState("");
@@ -30,7 +33,7 @@ export default function Training() {
     lock(true);
     fail("");
     try {
-      set(await api<TrainingRun>("training/" + stage, true));
+      set(await api<TrainingRun>("training/" + stage, true, { name, owner }));
     } catch (e) {
       fail(String(e));
     } finally {
@@ -48,10 +51,40 @@ export default function Training() {
       </header>
       <div className="px-5 pb-5">
         <p>
-          Each run starts with a fresh apprentice and continues to the selected
-          milestone. Two independent sponsors and sufficient trust unlock draft
-          access.
+          Register a quiz writer in a fresh network. Two independent sponsors
+          and enough trust unlock drafting. Try owner “atlas” to see why a
+          review from the same owner cannot count.
         </p>
+        <p className="mt-2 text-sm">
+          Use 2–24 letters, digits, hyphens or underscores, starting with a
+          letter. Use lowercase for the owner.
+        </p>
+        <div className="trainee">
+          <label>
+            Agent name
+            <input
+              maxLength={24}
+              disabled={busy}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                set(undefined);
+              }}
+            />
+          </label>
+          <label>
+            Owner ID
+            <input
+              maxLength={24}
+              disabled={busy}
+              value={owner}
+              onChange={(e) => {
+                setOwner(e.target.value);
+                set(undefined);
+              }}
+            />
+          </label>
+        </div>
         <div className="flex flex-wrap gap-2 my-3">
           {stages.map(([id, title]) => (
             <button
@@ -68,8 +101,8 @@ export default function Training() {
         {r && (
           <>
             <p role="status">
-              Builder selected · <b>{r.selected}</b> · Trust floor{" "}
-              {r.floor.toFixed(3)}
+              Registered {r.profile.name} · Owner {r.profile.owner_id} · Builder
+              selected · <b>{r.selected}</b> · Trust floor {r.floor.toFixed(3)}
             </p>
             <div className="overflow-x-auto">
               <table>

@@ -1,5 +1,6 @@
 """Run a fresh supervised onboarding exercise up to an operator-selected milestone."""
 
+from pydantic import BaseModel, Field
 from backend.db import Store
 from backend.agents.quiz_builder import ReviewDeckAgent
 from backend.agents.scout import ScoutAgent, DEFAULT
@@ -14,6 +15,11 @@ from .audit import log, events, verify_chain
 
 PRACTICE = "practice:quiz"
 WRITE = STEPS[1][2]
+
+
+class Trainee(BaseModel):
+    name: str = Field(default="Apprentice", pattern=r"^[A-Za-z][A-Za-z0-9_-]{1,23}$")
+    owner: str = Field(default="training", pattern=r"^[a-z][a-z0-9_-]{1,23}$")
 
 
 def permissions(s, worker, scopes):
@@ -42,17 +48,20 @@ def exercise(s, worker, mentor, number, corrupt):
     gate(s, token, submitted, "submit", scope)
     s.sql("UPDATE leases SET revoked=1 WHERE id=?", (token.lease_id,))
     verdict = AuditVerifierAgent.run(packet, quiz)
-    log(s, "Verification", worker="Apprentice", **verdict)
+    log(s, "Verification", worker=card(s, worker).name, **verdict)
     receipt = settle(s, task, "practice", mentor, worker, quiz, verdict["passed"])
     recalc(s)
     return receipt
 
 
-def train(stage):
+def train(stage, trainee=None):
+    trainee = trainee or Trainee()
     s = Store(":memory:")
     try:
         seed(s)
-        worker = enroll(s, "Apprentice", "training", [skill(STEPS[1])], [PRACTICE])
+        if any(row["name"].casefold() == trainee.name.casefold() for row in s.rows()):
+            raise ValueError("Choose a name outside the existing registry.")
+        worker = enroll(s, trainee.name, trainee.owner, [skill(STEPS[1])], [PRACTICE])
         steps = []
         sponsors = set()
         floor = trust_floor(sum(card(s, row["id"]).is_seed_anchor for row in s.rows()))
@@ -80,6 +89,9 @@ def train(stage):
         ]
         limit = {"trial": 1, "promote": 2, "quarantine": 3, "rehabilitate": 5}[stage]
         for n, name in enumerate(plan[:limit], 1):
+            if n == 3 and WRITE not in card(s, worker).allowed_permissions:
+                record("Draft blocked · insufficient independent sponsors")
+                break
             if n == 4:
                 control(s, worker, "release", "Operator approved supervised retraining")
                 record("Supervised return")
@@ -105,6 +117,7 @@ def train(stage):
                 record("Trial passed")
         winner = discover(s, STEPS[1][1], WRITE)
         return dict(
+            profile=card(s, worker).model_dump(),
             steps=steps,
             selected=card(s, winner).name,
             floor=floor,

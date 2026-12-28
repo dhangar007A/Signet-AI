@@ -28,7 +28,7 @@ Start with a question about the quiz. Show who made it and why they won. Challen
 
 ## Implementation record
 
-The release check covered 69 Python tests, a TypeScript production build, a fresh FastAPI instance and the compiled React bundle in jsdom. The automated walkthrough verified the exported report’s embedded packet. A visual browser review remains outstanding.
+The automated walkthrough verifies the exported report’s embedded packet. Headless Chrome checks covered desktop and phone layouts, a custom study brief, the signed quiz, worker selection, simulated onboarding and failover replay. See the [dashboard captures](docs/screenshots/).
 
 | Inspect | Location |
 |---|---|

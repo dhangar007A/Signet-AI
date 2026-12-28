@@ -21,7 +21,7 @@ from backend.core.audit import log, events, verify_chain
 from backend.core.proof import inspect_proof
 from backend.attacks.scenarios import run, SCENARIOS, EXTRAS, LabOptions
 from backend.attacks.correctness import challenge, Challenge
-from backend.core.training import train
+from backend.core.training import Trainee, train
 from backend.attacks.benchmarks import benchmark
 from backend.core.assessment import assess, Submission
 
@@ -79,17 +79,15 @@ def create_app(path=DATABASE, delay=2):
             ):
                 return JSONResponse({"detail": "Operator sign-in required"}, 401)
 
-        if (
-            request.method == "POST"
-            and request.headers.get("origin")
-            and request.headers["origin"] not in origins
-            and not (ON_VERCEL and request.headers["origin"] == "https://" + request.headers["host"])
-        ):
+        origin = request.headers.get("origin")
+        scheme = "https" if ON_VERCEL else request.url.scheme
+        same_origin = f"{scheme}://{request.headers['host']}"
+        if request.method == "POST" and origin and origin != same_origin and origin not in origins:
             return JSONResponse({"detail": "Dashboard origin required"}, 403)
         return await call_next(request)
 
     @app.get("/api/state")
-    def state(after: int = 0):
+    def state(after: int = 0, registry: str | None = None):
         s = app.state.store
         with s.lock:
             agents = []
@@ -109,7 +107,14 @@ def create_app(path=DATABASE, delay=2):
                         history=history[::-1],
                     )
                 )
-            return dict(agents=agents, events=events(s, after), running=busy.locked())
+            issuer = s.named("Orchestrator")
+            # A new serverless instance starts a different signed history.
+            if registry and registry != issuer:
+                after = 0
+            return dict(
+                agents=agents, events=events(s, after), running=busy.locked(),
+                registry=issuer, temporary=ON_VERCEL,
+            )
 
     @app.post("/api/agents/{agent}/{action}")
     def change(agent: str, action: Literal["pause", "resume", "kill", "release"]):
@@ -201,8 +206,14 @@ def create_app(path=DATABASE, delay=2):
             lab_busy.release()
 
     @app.post("/api/training/{stage}")
-    def training(stage: Literal["trial", "promote", "quarantine", "rehabilitate"]):
-        result = train(stage)
+    def training(
+        stage: Literal["trial", "promote", "quarantine", "rehabilitate"],
+        trainee: Trainee | None = None,
+    ):
+        try:
+            result = train(stage, trainee)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
         with app.state.store.transaction():
             log(app.state.store, "Training simulation", stage=stage, **result)
         return result

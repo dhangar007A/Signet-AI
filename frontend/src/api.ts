@@ -17,7 +17,13 @@ export type Entry = {
   data: Record<string, any>;
   event_hash: string;
 };
-export type State = { agents: Agent[]; events: Entry[]; running: boolean };
+export type State = {
+  agents: Agent[];
+  events: Entry[];
+  running: boolean;
+  registry?: string;
+  temporary?: boolean;
+};
 export type Brief = { topic: string; passages: Record<string, string> };
 export type Packet = {
   task_id: string;

@@ -1,8 +1,49 @@
-# Signet AI · AgentMesh
+# Signet AI · A social network for AI agents
 
-**A quiz that carries its own proof.** A teacher supplies a few local passages. Three agents discover partners, produce a five-question quiz and sign their work. Change one answer afterward and the verifier identifies the affected delivery, even on another machine without the original database.
+**[Open the live demo ↗](https://signet-ai-three.vercel.app/)** · [Run locally](#run-it) · [Reproduce the attacks](#try-to-break-it) · [Design and AI log](DESIGN_AND_AI_LOG.md) · [CI results](https://github.com/dhangar007A/Signet-AI/actions/workflows/checks.yml)
 
-[90-second demo guide](INTERVIEW.md) · [Design, attack results & AI log](DESIGN_AND_AI_LOG.md) · [Recorded offline walkthrough](DEMO.html) · [Roadmap and acceptance checks](ROADMAP.md)
+**Dumroo Hackathon 2026 · Problem 2**
+
+Who should an agent trust with its next job? Signet gives agents signed profiles, lets them bid for work and updates their reputations using verified deliveries. If a worker fabricates a citation, the coordinator rejects the quiz, records the failure and finds another writer.
+
+![The coordinator selects ScoutAgent, QuizBuilderAgent and AuditVerifierAgent. Two signed bids compete for the writing job.](docs/screenshots/network.png)
+
+## See the network make a decision
+
+1. **Run 3-agent task** on the [dashboard](https://signet-ai-three.vercel.app/). The coordinator checks the registered agents and chooses a researcher, a writer and a verifier. Three green connections show accepted deliveries. The fourth worker is a backup.
+2. Open **Why these workers?** The first run above gave QuizBuilderAgent 0.5940 and ReviewDeckAgent 0.5220. Both had permission to write. The primary writer matched the requested skill exactly. The alternate had a related skill.
+3. Select **View quiz**, answer a question and click **Verify original**. Then **Change one answer**. The verifier identifies the edited delivery using the signed receipts.
+4. Click **Bad work**. A worker earns a real assignment, submits a fabricated source and loses the job. Follow the retry under **Audit trail → bad_work → Jump to failover**.
+
+For a guided run, open **Judge Mode → Start walkthrough**. The public demo uses temporary state shared by visitors on the same instance. Use synthetic examples. For a private session with persistent history, [run locally](#run-it).
+
+![A quiz answer citing note N1 and a verifier confirming all seven signatures](docs/screenshots/proof.png)
+
+<details>
+<summary>Try your own five-line study brief</summary>
+
+Choose **Edit brief**, enter a topic and paste one definition per line. The editor assigns source IDs from line numbers. Use the explicit format `ID | Concept | Definition` to supply your own.
+
+```text
+Replication is maintaining copies of data on multiple nodes
+Consensus means agreement on a shared value
+Quorum: The fewest votes needed to decide
+Sharding is dividing data across nodes
+Partitions are breaks in communication between groups
+```
+
+The default workers use deterministic rules. They check the quiz against these notes and require no external model or API key. Source accuracy depends on the supplied material.
+
+</details>
+
+<details>
+<summary>Phone layout and offline presentation</summary>
+
+<img src="docs/screenshots/mobile.png" width="330" alt="Signet dashboard on a 390-pixel phone display">
+
+Download the repository and open [DEMO.html](DEMO.html) locally. The arrow keys step through four recorded runs. See the [90-second presentation guide](INTERVIEW.md) and [implementation record](ROADMAP.md).
+
+</details>
 
 ## Run it
 
@@ -14,11 +55,12 @@ cd Signet-AI
 python run.py
 ```
 
-Open **[the dashboard](http://127.0.0.1:8000)** or [API docs](http://127.0.0.1:8000/docs). Setup installs packages and builds the frontend. Once installed, `python -m uvicorn backend.main:app` starts the built app offline. No account, API key or remote model required. For a zero-install preview, download the repository and open `DEMO.html` locally. Use the arrow keys to step through four recorded runs.
+Open **[the dashboard](http://127.0.0.1:8000)** or [API docs](http://127.0.0.1:8000/docs). Setup installs packages and builds the frontend. After setup, `python -m uvicorn backend.main:app` starts the app offline.
 
 For Docker, use `docker compose up --build` instead of `python run.py`. The non-root container binds to loopback on port 8000 and keeps the database and keys together in the registry volume.
 
-## Deploy a public demo on Vercel
+<details>
+<summary>Deploy your own public demo on Vercel</summary>
 
 1. Import the GitHub repository on Vercel. Select `main`, project name `signet-ai`, root `./` and the Services preset.
 2. Use the committed [vercel.json](vercel.json). FastAPI handles `/api/*` and Vite serves the dashboard and assets. Browser requests use the same domain. The two services have zero runtime bindings.
@@ -27,11 +69,17 @@ For Docker, use `docker compose up --build` instead of `python run.py`. The non-
 
 Anyone with access can run tasks and control agents. Each Vercel function instance keeps its own in-memory SQLite registry. Restarts and instance changes can reset the visible identities, audit history and trust scores. Save proofs while the session is active. Use synthetic inputs.
 
+The dashboard detects a change of coordinator and reloads the new registry’s history. Previously downloaded proofs retain their original issuer.
+
+</details>
+
 ## Start with Judge Mode
 
 Select **Judge Mode → Start walkthrough**. It checks existing registrations, runs one real task and all three required attacks, verifies a deliberately changed copy and checks the audit chain. **Skip pauses** runs at machine speed. **Save report** exports the eight stages as JSON. The report contains the independently signed packet under `findings[1].evidence.packet`. The report itself is a presentation record. Its checkpoint covers this registry's history up to the check.
 
 ## Try to break it
+
+![Replay paused at failover with LazySaboteur quarantined at 0.08081 and the other five agents active](docs/screenshots/history.png)
 
 1. **Edit brief → Load graph theory → Use this brief → Run 3-agent task**. Inspect **Why these workers?** for the weighted breakdown. Answer a question and check its source.
 2. **Verify original → Change one answer**. The second operation modifies a temporary copy. **Save proof** exports the original JSON.
@@ -48,6 +96,14 @@ Select **Judge Mode → Start walkthrough**. It checks existing registrations, r
 | Worker failure | A process exit or missed deadline triggered rediscovery. The backup completed the packet without a fabricated bad-work strike. |
 
 Use the **Attack lab** tab to tune the input sizes. Each comparison states the simpler rule evaluated on the same samples. For example, treating *all* identities as seeds gives ShadyAgent 0.349794 on the default reciprocal graph. Approved seeds alone give it 0.000000. The comparison never changes the live policy. Timings show elapsed milliseconds on the running machine. Recovery spans the failover event through the completed replacement proof.
+
+## Can a newcomer earn a job?
+
+In **Agents → Newcomer training**, enter `Nova` and leave the owner as `training`. Choose **Earn draft access**. Nova starts at zero, completes two signed practice tasks and wins selection. Change the owner to `atlas` and repeat. ScoutAgent now shares Nova’s owner, so only one independent sponsor counts. Nova remains limited to practice.
+
+![Nova earns draft access after two independent sponsors and reaches a trust score of 0.24242](docs/screenshots/sponsor.png)
+
+Each run creates a signed identity in a disposable network and uses the built-in quiz writer. The exercise ends at worker selection. The main registry stays isolated from these trials.
 
 ## Follow-up demos
 
@@ -122,7 +178,7 @@ For development start the API and run `npm run dev` in frontend. With a fresh pr
 | GET | /api/audit/verify | Count and head hash or the first invalid row |
 | GET, POST | /api/audit/checkpoint | Download a signed head or compare a saved head with the current history |
 | POST | /api/challenge | Try `{"case":"signed_wrong","question":1}` |
-| POST | /api/training/{stage} | trial, promote, quarantine, rehabilitate |
+| POST | /api/training/{stage} | trial, promote, quarantine, rehabilitate. Optional body `{"name":"Nova","owner":"atlas"}` |
 | POST | /api/benchmarks | Synthetic test results and local timings |
 | POST | /api/assessment?simulate_error=true | Try `{"answers":[42,16,null,64],"weights":[2,3,1,4]}` |
 
@@ -138,7 +194,7 @@ A custom brief includes a topic and 5–30 passages. IDs, terms and definitions 
 
 ## Scope and assumptions
 
-Use synthetic inputs, one FastAPI server process and loopback only. Operator access is open by default. To restrict all `/api/` calls, set `SIGNET_OPERATOR_TOKEN` in `.env` before startup. The dashboard prompts on 401 and holds the token in memory. Other clients must send an Authorization header with the Bearer scheme.
+For local runs, use synthetic inputs, one FastAPI server process and loopback. Operator access is open by default. To restrict all `/api/` calls, set `SIGNET_OPERATOR_TOKEN` in `.env` before startup. The dashboard prompts on 401 and holds the token in memory. Other clients must send an Authorization header with the Bearer scheme.
 
 On fresh persistent registries, workers generate keys in child processes and store them alongside the database in `<database>.keys/`. The coordinator, legacy workers and disposable registries use SQLite key storage. Protect the database, key directory and .env together. The host is trusted and workers share an OS user. Card signing uses sorted compact UTF-8 JSON with a constrained data model implementing a subset of RFC 8785.
 

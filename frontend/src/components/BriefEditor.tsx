@@ -37,21 +37,25 @@ export default function BriefEditor({
     error("");
   }
   async function edit() {
-    setOpen(true);
     try {
       load(brief || (await api<Brief>("brief")));
     } catch {
       error("Could not load the brief. Try again.");
     }
+    setOpen(true);
   }
   function save() {
     const passages: Record<string, string> = Object.create(null);
     const concepts = new Set(),
       definitions = new Set();
-    for (const line of text.trim().split("\n")) {
-      const [id, term, definition, ...extra] = line
-        .split("|")
-        .map((s) => s.trim());
+    for (const [index, line] of text.split("\n").entries()) {
+      if (!line.trim()) continue;
+      const note = line.match(/^\s*(.+?)(?:\s+(?:is|are|means)\s+|:\s+)(.+)$/i);
+      const fields =
+        !line.includes("|") && note
+          ? ["N" + (index + 1), note[1], note[2]]
+          : line.split("|");
+      const [id, term, definition, ...extra] = fields.map((s) => s.trim());
       if (
         !id ||
         !term ||
@@ -62,7 +66,9 @@ export default function BriefEditor({
         definitions.has(definition.toLowerCase())
       ) {
         error(
-          "Use a unique ID, concept and definition on each line. Separate them with |.",
+          "Check line " +
+            (index + 1) +
+            ". Use a unique term and definition, or ID | Concept | Definition.",
         );
         return;
       }
@@ -109,7 +115,11 @@ export default function BriefEditor({
             />
           </label>
           <label>
-            Local sources · ID | Concept | Definition
+            Study notes · 5–30 unique definitions
+            <small className="block font-normal">
+              One per line, e.g. “Quorum is the minimum voting group” or “ID |
+              Concept | Definition”.
+            </small>
             <textarea
               rows={8}
               value={text}

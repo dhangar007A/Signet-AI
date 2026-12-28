@@ -140,6 +140,16 @@ a:focus-visible {
   }
 }
 @media (max-width: 640px) {
+  nav .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+  }
+  nav .tabs button {
+    justify-content: center;
+    padding: 8px 1px;
+    font-size: 12px;
+  }
   .healthRow > div {
     padding: 10px;
     gap: 6px;

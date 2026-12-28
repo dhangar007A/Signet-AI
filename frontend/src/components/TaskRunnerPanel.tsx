@@ -52,6 +52,52 @@ export function Ranking({ decision }: { decision: Entry }) {
   );
 }
 
+export function BuilderSelection({ events }: { events: Entry[] }) {
+  const start = events.findLastIndex((e) => e.kind === "Task started");
+  const choice =
+    start < 0
+      ? undefined
+      : events
+          .slice(start)
+          .findLast(
+            (e) =>
+              e.kind === "Discovery" && e.data.skill === "rubric_synthesis",
+          );
+  const candidates: Candidate[] = choice?.data.candidates || [];
+  const ranked = candidates
+    .filter((c) => c.capability > 0 && !c.rejected.includes("skill missing"))
+    .sort((a, b) => b.score - a.score);
+  return (
+    <section className="selection">
+      <header>
+        <h2>
+          <Layers />
+          Quiz writer selection
+        </h2>
+      </header>
+      <p>Skill and permissions 45% · Trust 40% · Reliability 15%</p>
+      {choice ? (
+        ranked.map((c) => (
+          <div key={c.name}>
+            <b>{c.name}</b>
+            <span>
+              {c.rejected.length ? c.rejected.join(", ") : c.score.toFixed(4)}
+            </span>
+            {choice.data.chosen === c.name && (
+              <small className="active">Selected</small>
+            )}
+          </div>
+        ))
+      ) : (
+        <p>
+          Two writers can bid. Run a task to see their scores, or pause one in
+          Agents to change the selection.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function TaskRunnerPanel({
   agents,
   events,
@@ -88,7 +134,7 @@ export default function TaskRunnerPanel({
       <header>
         <h2>
           <BookOpen />
-          Study packet pipeline
+          Quiz collaboration
         </h2>
         <span
           className={
@@ -105,6 +151,41 @@ export default function TaskRunnerPanel({
                 : "Ready"}
         </span>
       </header>
+      <ol className="handoffs" aria-label="Task progress" aria-live="polite">
+        {[
+          ["source_extraction", "Extract facts"],
+          ["rubric_synthesis", "Write quiz"],
+          ["fact_verification", "Verify answers"],
+        ].map(([skill, label], index) => {
+          const decision = decisions.findLast((e) => e.data.skill === skill);
+          const worker = decision?.data.chosen;
+          const delivered =
+            worker &&
+            trace.some(
+              (e) =>
+                e.kind === "Verification" &&
+                e.data.worker === worker &&
+                e.data.passed,
+            );
+          return (
+            <li
+              key={skill}
+              className={
+                delivered ? "done" : running && worker ? "current" : ""
+              }
+            >
+              <span>{delivered ? "✓" : index + 1}</span>
+              <div>
+                <b>{label}</b>
+                <small>
+                  {worker ||
+                    (decision ? "No eligible agent" : "Awaiting selection")}
+                </small>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
       <NetworkMap
         agents={agents}
         trace={trace}
@@ -113,13 +194,14 @@ export default function TaskRunnerPanel({
       <footer>
         <span>
           <Layers />
-          {running ? trace[0]?.data.topic : topic}
+          {trace[0]?.data.topic || topic}
         </span>
         <span>5 questions</span>
         <span>
           <Clock3 />
           120s leases
         </span>
+        {complete && !running && <a href="#quiz">View quiz ↓</a>}
       </footer>
       {active && (
         <div className="working-row" aria-live="polite">

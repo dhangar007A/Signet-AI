@@ -13,7 +13,9 @@ import AgentTable from "./components/AgentTable";
 import Assessment from "./components/Assessment";
 import Benchmarks from "./components/Benchmarks";
 import Training from "./components/Training";
-import TaskRunnerPanel from "./components/TaskRunnerPanel";
+import TaskRunnerPanel, {
+  BuilderSelection,
+} from "./components/TaskRunnerPanel";
 import AuditLogViewer from "./components/AuditLogViewer";
 import Replay from "./components/Replay";
 import AttackLabPanel from "./components/AttackLabPanel";
@@ -41,6 +43,7 @@ function App() {
   const [result, quiz] = useState<Packet>(),
     [report, show] = useState<any>();
   const cursor = useRef(0);
+  const registry = useRef("");
   const [login, needLogin] = useState(false);
   const [wrong, rejected] = useState(false);
   const completed = state.events.findLast((e) => e.kind === "Task completed")
@@ -50,7 +53,7 @@ function App() {
     if (completed && completed !== result?.task_id)
       api<Packet>("tasks/latest")
         .then((packet) => {
-          if (active) quiz(packet);
+          if (active && packet?.task_id === completed) quiz(packet);
         })
         .catch((e) => error(e.message));
     return () => {
@@ -63,17 +66,35 @@ function App() {
     async function poll() {
       if (login) return;
       try {
-        const next = await api<State>("state?after=" + cursor.current);
+        const params = new URLSearchParams({
+          after: String(cursor.current),
+          registry: registry.current,
+        });
+        const next = await api<State>("state?" + params);
         if (live) {
-          cursor.current = next.events.at(-1)?.id ?? cursor.current;
-          set((old) => ({ ...next, events: old.events.concat(next.events) }));
+          const reset =
+            !!registry.current && registry.current !== next.registry;
+          if (reset) {
+            quiz(undefined);
+            show(undefined);
+            error(
+              "The demo switched to a fresh registry. The history now shows that instance.",
+            );
+          }
+          registry.current = next.registry || "";
+          cursor.current =
+            next.events.at(-1)?.id ?? (reset ? 0 : cursor.current);
+          set((old) => ({
+            ...next,
+            events: reset ? next.events : old.events.concat(next.events),
+          }));
           disconnect(false);
         }
       } catch (e) {
         if (e instanceof AuthRequired) needLogin(true);
         disconnect(true);
       } finally {
-        if (live) timer = window.setTimeout(poll, 450);
+        if (live) timer = window.setTimeout(poll, document.hidden ? 8000 : 450);
       }
     }
     poll();
@@ -158,7 +179,13 @@ function App() {
               );
             })}
           </div>
-          <span className="live">{offline ? "Offline" : "Local network"}</span>
+          <span className="live">
+            {offline
+              ? "Offline"
+              : state.temporary
+                ? "Temporary demo"
+                : "Local network"}
+          </span>
         </div>
       </nav>
       <main className="wrap">
@@ -179,7 +206,7 @@ function App() {
             <p>
               {
                 [
-                  "AgentMesh · Discover workers, inspect signed deliveries and challenge the results.",
+                  "The coordinator selects three agents to turn your notes into a verified quiz.",
                   "Select an agent to inspect its signed card and score history.",
                   "Each simulation runs in a fresh, isolated network.",
                   "Inspect signed actions and verify the SHA-256 chain.",
@@ -190,7 +217,7 @@ function App() {
             </p>
           </div>
           {!tab && (
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3 md:justify-end">
               <BriefEditor brief={brief} apply={setBrief} disabled={locked} />
               <button
                 className="primary"
@@ -200,6 +227,13 @@ function App() {
                 <Play fill="currentColor" />
                 {state.running ? "Running task…" : "Run 3-agent task"}
               </button>
+              {brief &&
+                brief.topic !== result?.brief.topic &&
+                !state.running && (
+                  <small className="w-full text-right">
+                    Next task · {brief.topic}
+                  </small>
+                )}
             </div>
           )}
         </div>
@@ -216,18 +250,23 @@ function App() {
                 pause={(id) => run("agents/" + id + "/pause")}
               />
             )}
-            <AttackLabPanel
-              run={run}
-              busy={locked}
-              report={report}
-              expanded={tab === 2}
-            />
+            <div className="grid gap-5 min-w-0">
+              <AttackLabPanel
+                run={run}
+                busy={locked}
+                report={report}
+                expanded={tab === 2}
+              />
+              {!tab && !report && <BuilderSelection events={state.events} />}
+            </div>
+          </div>
+        )}
+        {!tab && result && !state.running && (
+          <div id="quiz">
+            <PacketViewer key={result.task_id} packet={result} />
           </div>
         )}
         {!tab && <Console events={state.events} />}
-        {!tab && result && !state.running && (
-          <PacketViewer key={result.task_id} packet={result} />
-        )}
         {tab < 2 && (
           <AgentTable
             agents={state.agents}
