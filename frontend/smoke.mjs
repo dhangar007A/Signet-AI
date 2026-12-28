@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 const origin = "http://127.0.0.1:" + (process.env.SIGNET_PORT || 8000);
 const request = globalThis.fetch;
 const html = await (await request(origin)).text();
-const dom = new JSDOM(html, { url: origin });
+const dom = new JSDOM(html, { url: origin, pretendToBeVisual: true });
 globalThis.window = dom.window;
 globalThis.document = window.document;
 globalThis.MutationObserver = window.MutationObserver;
@@ -58,6 +58,10 @@ try {
   await click("First lease", "1 active leases");
   await click("Last event", "0 active leases");
   const source = document.querySelector(".replay select");
+  await waitFor(
+    () => [...source.options].some((option) => option.text.includes("bad_work")),
+    "bad-work recording in the audit stream",
+  );
   source.value = [...source.options].find((o) =>
     o.text.includes("bad_work"),
   ).value;
