@@ -18,6 +18,15 @@ Open **[the dashboard](http://127.0.0.1:8000)** or [API docs](http://127.0.0.1:8
 
 For Docker, use `docker compose up --build` instead of `python run.py`. The non-root container binds to loopback on port 8000 and keeps the database and keys together in the registry volume.
 
+## Deploy a public demo on Vercel
+
+1. Import the GitHub repository on Vercel. Select `main`, project name `signet-ai`, root `./` and the Services preset.
+2. Use the committed [vercel.json](vercel.json). FastAPI handles `/api/*` and Vite serves the dashboard and assets. Browser requests use the same domain. The two services have zero runtime bindings.
+3. Leave the environment fields empty for the open demo. Keep Vercel system environment variables enabled so the API sees `VERCEL=1`. Select Deploy.
+4. Open `/api/state` on the deployment URL and check for agents. Open the root dashboard, run a task and verify the quiz. Use Attack lab to reproduce a failure.
+
+Anyone with access can run tasks and control agents. Each Vercel function instance keeps its own in-memory SQLite registry. Restarts and instance changes can reset the visible identities, audit history and trust scores. Save proofs while the session is active. Use synthetic inputs.
+
 ## Start with Judge Mode
 
 Select **Judge Mode → Start walkthrough**. It checks existing registrations, runs one real task and all three required attacks, verifies a deliberately changed copy and checks the audit chain. **Skip pauses** runs at machine speed. **Save report** exports the eight stages as JSON. The report contains the independently signed packet under `findings[1].evidence.packet`. The report itself is a presentation record. Its checkpoint covers this registry's history up to the check.

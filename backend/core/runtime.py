@@ -7,7 +7,7 @@ import sys
 import os
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 
-from backend.config import ROOT
+from backend.config import ROOT, ON_VERCEL
 from backend.models import SignedEnvelope
 
 
@@ -26,6 +26,9 @@ def child_env(role=""):
         "LC_ALL",
         "PYTHONUSERBASE",
     }
+    # Vercel can provide installed packages through the function's import path.
+    if ON_VERCEL:
+        allowed.add("PYTHONPATH")
     if role == "QuizBuilderAgent":
         allowed.update({"LLM_API_KEY", "LLM_PROVIDER"})
     return {

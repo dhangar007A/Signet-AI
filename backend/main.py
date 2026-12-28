@@ -11,7 +11,7 @@ from backend.core.crypto import digest
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from backend.config import ROOT, DATABASE
+from backend.config import ROOT, DATABASE, ON_VERCEL
 from backend.db import Store
 from backend.models import Brief
 from backend.agents.scout import DEFAULT
@@ -56,9 +56,13 @@ def create_app(path=DATABASE, delay=2):
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", "Idempotency-Key", "Authorization"],
     )
-    app.add_middleware(
-        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-    )
+    hosts = ["localhost", "127.0.0.1", "testserver"]
+    if ON_VERCEL:
+        hosts.append("*.vercel.app")
+        for name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"):
+            if domain := os.getenv(name):
+                hosts.append(domain)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
     @app.middleware("http")
     async def local(request: Request, call_next):
@@ -79,8 +83,9 @@ def create_app(path=DATABASE, delay=2):
             request.method == "POST"
             and request.headers.get("origin")
             and request.headers["origin"] not in origins
+            and not (ON_VERCEL and request.headers["origin"] == "https://" + request.headers["host"])
         ):
-            return JSONResponse({"detail": "Local dashboard only"}, 403)
+            return JSONResponse({"detail": "Dashboard origin required"}, 403)
         return await call_next(request)
 
     @app.get("/api/state")
@@ -247,7 +252,7 @@ def create_app(path=DATABASE, delay=2):
             return verify_chain(s)
 
     dist = ROOT / "frontend" / "dist"
-    if dist.is_dir():
+    if not ON_VERCEL and dist.is_dir():
         app.mount("/", StaticFiles(directory=dist, html=True))
     return app
 
